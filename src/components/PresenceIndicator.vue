@@ -10,6 +10,9 @@ const props = defineProps({
     routePrefix: { type: String, required: true },
     pollInterval: { type: Number, default: 30000 },
     showLabel: { type: Boolean, default: false },
+    // The signed-in agent, left out of the viewers: an Echo presence channel's
+    // member list includes the current user, unlike the polling endpoint's.
+    currentUserId: { type: [Number, String], default: null },
 });
 
 const effectiveInterval = computed(() => Math.max(props.pollInterval, 5000));
@@ -53,6 +56,10 @@ async function fetchPresence() {
     }
 }
 
+function isCurrentUser(user) {
+    return props.currentUserId != null && String(user?.id) === String(props.currentUserId);
+}
+
 /**
  * Use Echo presence channel for real-time viewer tracking when available.
  * Falls back to polling when Echo is not configured.
@@ -68,11 +75,11 @@ function initPresenceChannel() {
         presenceChannel
             .here((users) => {
                 if (currentGeneration !== generation) return;
-                viewers.value = users;
+                viewers.value = users.filter((user) => !isCurrentUser(user));
             })
             .joining((user) => {
                 if (currentGeneration !== generation) return;
-                if (!viewers.value.find((v) => v.id === user.id)) {
+                if (!isCurrentUser(user) && !viewers.value.find((v) => v.id === user.id)) {
                     viewers.value = [...viewers.value, user];
                 }
             })

@@ -71,6 +71,48 @@ describe('presence account navigation', () => {
     });
 });
 
+describe('presence viewers', () => {
+    function echoChannel() {
+        const callbacks = {};
+        const channel = {};
+        for (const event of ['here', 'joining', 'leaving'])
+            channel[event] = (callback) => {
+                callbacks[event] = callback;
+                return channel;
+            };
+        window.Echo = { join: vi.fn(() => channel), leaveChannel: vi.fn() };
+        return callbacks;
+    }
+
+    it('leaves the current agent out of the presence channel members', async () => {
+        const channel = echoChannel();
+        const wrapper = mount(PresenceIndicator, { props: { ...props, currentUserId: 1 } });
+
+        // A presence channel's members include whoever just joined.
+        channel.here([
+            { id: 1, name: 'Alice' },
+            { id: 2, name: 'Bob' },
+        ]);
+        channel.joining({ id: 1, name: 'Alice' });
+        await flushPromises();
+
+        expect(wrapper.find('[aria-label="Bob"]').exists()).toBe(true);
+        expect(wrapper.find('[aria-label="Alice"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('shows nothing when the current agent is the only one viewing', async () => {
+        const channel = echoChannel();
+        const wrapper = mount(PresenceIndicator, { props: { ...props, currentUserId: '1' } });
+
+        channel.here([{ id: 1, name: 'Alice' }]);
+        await flushPromises();
+
+        expect(wrapper.html()).not.toContain('Alice');
+        wrapper.unmount();
+    });
+});
+
 describe('presence ping', () => {
     afterEach(() => {
         document.head.innerHTML = '';

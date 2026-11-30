@@ -4,6 +4,15 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Fixed
+- **Presence no longer lists the agent as viewing their own ticket (#272).**
+  An Echo presence channel's members include the current user, so with
+  broadcasting on, `PresenceIndicator` always showed the agent in "Also
+  viewing" and was never empty. It takes a new `currentUserId` prop and leaves
+  that user out, as the polling endpoint already does; `TicketDetailPane`
+  passes its own `currentUserId` through. Without the prop it behaves as
+  before.
+
 ## [0.12.13] - 2026-11-26
 ### Added
 - **Browser extension pages for agents.** `Escalated/Agent/ConnectExtension` is

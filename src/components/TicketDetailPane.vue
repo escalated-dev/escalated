@@ -731,6 +731,7 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                         :ticket-reference="ticket.reference"
                         :ticket-id="ticket.id"
                         :channel-prefix="channelPrefix"
+                        :current-user-id="currentUserId"
                         route-prefix="escalated.agent"
                     />
                     <PluginSlot slot="ticket.show.actions" :components="getPageComponents('ticket.show', 'actions')" />
