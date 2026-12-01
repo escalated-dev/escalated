@@ -33,8 +33,9 @@ Backends with account isolation can share `escalated.broadcasting.channel_prefix
 through Inertia, for example `escalated.tenants.<opaque-account-namespace>`.
 Ticket, agent, chat and presence subscriptions use this prefix and rejoin when it
 changes. Omitting it preserves the existing `escalated` channels. Standalone
-`PresenceIndicator` consumers can pass its `channelPrefix` prop; `useRealtime`
-and `useChat` accept `channelPrefix` as a string, ref or getter. Raw
+`PresenceIndicator` consumers can pass its `channelPrefix` prop, and its
+`currentUserId` prop so the agent isn't listed among the ticket's viewers;
+`useRealtime` and `useChat` accept `channelPrefix` as a string, ref or getter. Raw
 `useRealtime().listen(channel, event, callback)` still treats the channel literally.
 
 The backend must authorize the current account and each private/presence join.

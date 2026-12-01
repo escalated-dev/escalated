@@ -273,3 +273,11 @@ describe('Agent/TicketShow chat typing', () => {
         expect(wrapper.findComponent(ChatThread).props('typingUser')).toBe(null);
     });
 });
+
+describe('presence', () => {
+    it("tells the presence indicator who the agent is, so it isn't listed as a viewer", () => {
+        const wrapper = mountPage(routesExcept());
+
+        expect(wrapper.findComponent({ name: 'PresenceIndicator' }).props('currentUserId')).toBe(1);
+    });
+});
