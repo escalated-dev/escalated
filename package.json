@@ -89,7 +89,7 @@
         "@storybook/vue3-vite": "^10.6.5",
         "@tailwindcss/postcss": "^4.3.3",
         "@vitejs/plugin-vue": "^6.0.8",
-        "@vue/test-utils": "^2.5.1",
+        "@vue/test-utils": "^2.6.0",
         "autoprefixer": "^10.5.4",
         "concurrently": "^10.0.5",
         "eslint": "^10.14.0",
