@@ -54,8 +54,7 @@ function confirmSplit() {
                     This will create a new ticket from the selected reply
                     <span v-if="replyAuthor" class="text-neutral-300">by {{ replyAuthor }}</span
                     >. The new ticket will be linked to
-                    <span class="font-mono text-neutral-300">{{ ticketReference }}</span
-                    >.
+                    <span class="font-mono text-neutral-300">{{ ticketReference }}</span>.
                 </p>
 
                 <!-- Reply excerpt preview -->

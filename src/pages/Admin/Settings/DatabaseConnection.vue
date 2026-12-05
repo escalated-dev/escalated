@@ -204,8 +204,7 @@ function formatCount(value) {
                     <p class="font-medium text-[var(--esc-panel-text)]">This does not move any data.</p>
                     <p class="mt-1 text-xs">
                         Escalated will start reading and writing
-                        <strong>{{ selected?.name ?? hostDefault }}</strong
-                        >, which currently holds
+                        <strong>{{ selected?.name ?? hostDefault }}</strong>, which currently holds
                         <strong>{{ formatCount(selected?.ticket_count) ?? 'an unknown number of' }}</strong> tickets.
                         The <strong>{{ formatCount(active?.ticket_count) ?? 'existing' }}</strong> tickets on
                         <strong>{{ active?.name }}</strong> stay where they are and will no longer be visible in the
