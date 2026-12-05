@@ -117,7 +117,6 @@ const preview = {
         theme: {
             name: 'Theme',
             description: 'Dark or light mode',
-            defaultValue: 'dark',
             toolbar: {
                 icon: 'paintbrush',
                 items: [
@@ -131,7 +130,6 @@ const preview = {
         panelTheme: {
             name: 'Panel Theme',
             description: 'Panel theme preset',
-            defaultValue: 'default-dark',
             toolbar: {
                 icon: 'grid',
                 items: [
@@ -202,6 +200,7 @@ const preview = {
             };
         },
     ],
+    initialGlobals: { theme: 'dark', panelTheme: 'default-dark' },
 };
 
 export default preview;
