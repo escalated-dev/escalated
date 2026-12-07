@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="Skrzynka agenta w Escalated: zapisane widoki z licznikami, odliczanie SLA i priorytety przy każdym zgłoszeniu" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="Skrzynka agenta w Escalated z otwartym zgłoszeniem: kolejka z odliczaniem SLA obok rozmowy i edytora odpowiedzi" width="100%">
 </picture>
 
 ## Co potrafi
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="Zgłoszenie otwarte w obszarze roboczym agenta z edytorem odpowiedzi">
+        <img src="../assets/readme/ticket-light.png" alt="Zgłoszenie z otwartym panelem klienta: klient, jego wcześniejsze rozmowy i szczegóły zgłoszenia">
       </picture>
     </td>
   </tr>

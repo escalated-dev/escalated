@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="Входящие агента в Escalated: сохранённые представления со счётчиками, обратный отсчёт SLA и приоритеты у каждого тикета" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="Входящие агента в Escalated с открытым тикетом: очередь с таймерами SLA рядом с перепиской и редактором ответа" width="100%">
 </picture>
 
 ## Что он умеет
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="Тикет, открытый в рабочем пространстве агента, с редактором ответа">
+        <img src="../assets/readme/ticket-light.png" alt="Тикет с открытой панелью клиента: клиент, его прошлые обращения и сведения о тикете">
       </picture>
     </td>
   </tr>

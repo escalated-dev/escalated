@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="Escalated 상담원 받은편지함: 개수가 표시된 저장된 보기, 모든 티켓의 SLA 카운트다운과 우선순위" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="티켓을 연 Escalated 상담원 받은편지함: SLA 카운트다운이 있는 대기열과 대화, 답장 편집기" width="100%">
 </picture>
 
 ## 주요 기능
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="답장 작성기와 함께 상담원 작업 공간에 열린 티켓">
+        <img src="../assets/readme/ticket-light.png" alt="고객 패널을 연 티켓: 고객, 이전 대화, 티켓 세부 정보">
       </picture>
     </td>
   </tr>

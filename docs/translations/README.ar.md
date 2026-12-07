@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="صندوق وارد الوكلاء في Escalated: طرق عرض محفوظة مع أعدادها، وعدّ تنازلي لـ SLA وأولوية لكل تذكرة" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="صندوق وارد الوكلاء في Escalated مع تذكرة مفتوحة: قائمة التذاكر بعدادات SLA بجانب المحادثة ومحرر الرد" width="100%">
 </picture>
 
 ## ما الذي يقدمه
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="تذكرة مفتوحة في مساحة عمل الوكيل مع محرر الرد">
+        <img src="../assets/readme/ticket-light.png" alt="تذكرة مع لوحة العميل مفتوحة: العميل ومحادثاته السابقة وتفاصيل التذكرة">
       </picture>
     </td>
   </tr>
