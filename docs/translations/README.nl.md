@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="De medewerkersinbox van Escalated: opgeslagen weergaven met aantallen, SLA-afteltimers en prioriteiten bij elk ticket" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="De agent-inbox van Escalated met een geopend ticket: de wachtrij met SLA-aftellers naast het gesprek en de antwoordeditor" width="100%">
 </picture>
 
 ## Wat het doet
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="Een geopend ticket in de werkruimte van de medewerker met de antwoordeditor">
+        <img src="../assets/readme/ticket-light.png" alt="Een ticket met het klantpaneel open: de klant, eerdere gesprekken en de ticketgegevens">
       </picture>
     </td>
   </tr>

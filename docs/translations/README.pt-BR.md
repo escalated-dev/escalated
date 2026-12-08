@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="A caixa de entrada de agentes do Escalated: visualizações salvas com contagens, contagens regressivas de SLA e prioridades em cada ticket" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="A caixa de entrada dos agentes do Escalated com um ticket aberto: a fila com contagens regressivas de SLA ao lado da conversa e do editor de resposta" width="100%">
 </picture>
 
 ## O que ele faz
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="Um ticket aberto no espaço de trabalho do agente com o editor de resposta">
+        <img src="../assets/readme/ticket-light.png" alt="Um ticket com o painel do cliente aberto: o cliente, as conversas anteriores e os detalhes do ticket">
       </picture>
     </td>
   </tr>

@@ -193,17 +193,21 @@ test.describe('README set', () => {
     test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 
     const shots = [
+        // The hero: the inbox with a ticket open beside the queue. The file
+        // keeps the name `inbox` because every backend README links to it.
         {
             name: 'inbox',
-            story: (m) => `agent-pages-inbox--${m}`,
-            url: 'your-app.com/support/agent/tickets',
-            ready: '[data-testid="esc-queue-row"]',
-        },
-        {
-            name: 'ticket',
             story: (m) => `agent-pages-ticket--${m}`,
             url: 'your-app.com/support/agent/tickets/ESC-1042',
             ready: '[data-testid="esc-queue-row"]',
+        },
+        // The same ticket with the customer panel open, so the first feature
+        // row shows something the hero doesn't.
+        {
+            name: 'ticket',
+            story: (m) => `agent-pages-ticket--customer-panel${m === 'light' ? '-light' : ''}`,
+            url: 'your-app.com/support/agent/tickets/ESC-1042',
+            ready: '[data-testid="esc-context-panel"]',
         },
         {
             name: 'dashboard',
@@ -221,6 +225,8 @@ test.describe('README set', () => {
                 await openStory(page, shot.story(mode));
                 if (shot.ready) await page.locator(shot.ready).first().waitFor({ state: 'visible' });
                 await page.evaluate(() => document.fonts.ready);
+                // A story that clicks something open leaves a focus ring behind.
+                await page.evaluate(() => document.activeElement?.blur());
                 const options = { animations: 'disabled', caret: 'hide' };
                 let png;
                 if (shot.element) {

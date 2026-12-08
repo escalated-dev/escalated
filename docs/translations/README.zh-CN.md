@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="Escalated 客服收件箱：带计数的已保存视图，每个工单都显示 SLA 倒计时和优先级" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="打开了工单的 Escalated 客服收件箱：带 SLA 倒计时的队列与对话和回复编辑器并排" width="100%">
 </picture>
 
 ## 功能
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="在客服工作区中打开的工单和回复编辑器">
+        <img src="../assets/readme/ticket-light.png" alt="打开客户面板的工单：客户、其以往对话和工单详情">
       </picture>
     </td>
   </tr>

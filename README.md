@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/inbox-dark.png">
-  <img src="docs/assets/readme/inbox-light.png" alt="The Escalated agent inbox: saved views with counts, SLA countdowns and priorities on every ticket" width="100%">
+  <img src="docs/assets/readme/inbox-light.png" alt="The Escalated agent inbox with a ticket open: the queue with SLA countdowns beside the conversation, an internal note and the reply composer" width="100%">
 </picture>
 
 ## What it does
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/ticket-dark.png">
-        <img src="docs/assets/readme/ticket-light.png" alt="A ticket open in the agent workspace with the reply composer">
+        <img src="docs/assets/readme/ticket-light.png" alt="A ticket with the customer panel open: the customer, their previous conversations and the ticket details">
       </picture>
     </td>
   </tr>

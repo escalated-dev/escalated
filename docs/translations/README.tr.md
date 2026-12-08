@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="Escalated temsilci gelen kutusu: sayaçlı kayıtlı görünümler, her talepte SLA geri sayımları ve öncelikler" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="Escalated temsilci gelen kutusu, açık bir taleple: SLA geri sayımlı kuyruk, konuşma ve yanıt düzenleyicinin yanında" width="100%">
 </picture>
 
 ## Neler yapar
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="Temsilci çalışma alanında yanıt düzenleyicisiyle açılmış bir talep">
+        <img src="../assets/readme/ticket-light.png" alt="Müşteri paneli açık bir talep: müşteri, önceki konuşmaları ve talep ayrıntıları">
       </picture>
     </td>
   </tr>

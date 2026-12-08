@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="Escalated のエージェント受信トレイ: 件数付きの保存済みビュー、各チケットの SLA カウントダウンと優先度" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="チケットを開いた Escalated のエージェント受信トレイ：SLA カウントダウン付きのキューと、会話・返信エディター" width="100%">
 </picture>
 
 ## できること
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="返信エディタ付きでエージェントワークスペースに開いたチケット">
+        <img src="../assets/readme/ticket-light.png" alt="顧客パネルを開いたチケット：顧客、過去の会話、チケットの詳細">
       </picture>
     </td>
   </tr>

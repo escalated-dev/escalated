@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/inbox-dark.png">
-  <img src="../assets/readme/inbox-light.png" alt="Der Agenten-Posteingang von Escalated: gespeicherte Ansichten mit Zählern, SLA-Countdowns und Prioritäten bei jedem Ticket" width="100%">
+  <img src="../assets/readme/inbox-light.png" alt="Der Agenten-Posteingang von Escalated mit geöffnetem Ticket: die Warteschlange mit SLA-Countdowns neben der Konversation und dem Antwort-Editor" width="100%">
 </picture>
 
 ## Was es kann
@@ -51,7 +51,7 @@
     <td width="60%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../assets/readme/ticket-dark.png">
-        <img src="../assets/readme/ticket-light.png" alt="Ein geöffnetes Ticket im Agenten-Arbeitsbereich mit dem Antwort-Editor">
+        <img src="../assets/readme/ticket-light.png" alt="Ein Ticket mit geöffnetem Kundenbereich: der Kunde, seine früheren Konversationen und die Ticketdetails">
       </picture>
     </td>
   </tr>
