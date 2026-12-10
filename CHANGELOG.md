@@ -4,6 +4,18 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+- **Ticket email switches on the email settings page.**
+  `Escalated/Admin/Settings/EmailSettings` takes two optional props,
+  `notifyAgentsByEmail` and `notifyRequestersByEmail`. When a backend passes
+  them, the page shows a Notifications section with a switch for each ("Email
+  agents about ticket activity", "Email requesters about ticket activity") and
+  posts them as `notify_agents_by_email` and `notify_requesters_by_email`.
+  A backend that passes neither sees the page exactly as before: no new
+  section and no new fields in the form. The strings are in English under
+  `admin.settings.*`; other locales fall back to English. Used by
+  escalated-nestjs, escalated-adonis, escalated-symfony and escalated-spring.
+
 ### Fixed
 - **Presence no longer lists the agent as viewing their own ticket (#272).**
   An Echo presence channel's members include the current user, so with

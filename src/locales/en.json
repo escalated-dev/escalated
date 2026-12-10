@@ -259,7 +259,12 @@
             "username": "Username",
             "password": "Password",
             "mailbox": "Mailbox",
-            "save_settings": "Save Settings"
+            "save_settings": "Save Settings",
+            "notifications": "Notifications",
+            "notify_agents_by_email": "Email agents about ticket activity",
+            "notify_agents_by_email_desc": "Emails the assigned agent and followers about new tickets, replies, assignments and status changes. Off by default. Internal notes are never emailed.",
+            "notify_requesters_by_email": "Email requesters about ticket activity",
+            "notify_requesters_by_email_desc": "Emails requesters about changes to their tickets, such as a new status. Off by default. Internal notes are never emailed."
         },
         "reports": {
             "title": "Reports",
