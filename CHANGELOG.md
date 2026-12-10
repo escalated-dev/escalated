@@ -4,6 +4,22 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+- **AI assist.** Agents can draft a reply, summarize a ticket and rewrite
+  their own text with an AI provider the admin connects. `Agent/TicketShow`
+  takes a new optional `ai` prop (`{ enabled, features }`, or null); with it
+  the composer shows "Suggest reply" (reply mode), a "Rewrite" menu (improve,
+  shorten, more formal, more friendly, fix spelling and grammar, translate)
+  and "Undo", and the ticket sidebar shows an on-demand "AI summary". Nothing
+  is sent until the agent clicks, and a draft is never sent on its own. New
+  page `Escalated/Admin/Settings/AiAssist` manages connections (presets fill
+  the base URL; keys are write-only), Test connection, Fetch models, the
+  feature switches, instructions, what is sent, limits and the last 100
+  requests. The Settings page links to it only when the backend registers
+  `escalated.admin.settings.ai`. Without the new prop and route nothing
+  changes. English strings under `ai_assist.*`; other locales fall back to
+  English. See `docs/ai-assist.md`.
+
 ### Fixed
 - **Presence no longer lists the agent as viewing their own ticket (#272).**
   An Echo presence channel's members include the current user, so with
