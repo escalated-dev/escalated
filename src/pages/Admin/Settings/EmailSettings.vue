@@ -2,16 +2,43 @@
 import EscalatedLayout from '../../../components/EscalatedLayout.vue';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { useI18n } from '../../../composables/useI18n';
 
 const props = defineProps({
     addresses: { type: Array, default: () => [] },
     defaultReplyAddress: { type: String, default: '' },
+    // The ticket email switches. A backend that sends ticket notification email
+    // passes these; one that does not leaves them out, and then the page shows
+    // no Notifications section and posts neither field. The explicit undefined
+    // default stops Vue from turning a missing Boolean prop into false.
+    notifyAgentsByEmail: { type: Boolean, default: undefined },
+    notifyRequestersByEmail: { type: Boolean, default: undefined },
 });
+
+const { t } = useI18n();
+
+const hasAgentSwitch = props.notifyAgentsByEmail !== undefined;
+const hasRequesterSwitch = props.notifyRequestersByEmail !== undefined;
 
 const form = useForm({
     addresses: props.addresses.map((a) => ({ ...a })),
     default_reply_address: props.defaultReplyAddress,
+    ...(hasAgentSwitch ? { notify_agents_by_email: props.notifyAgentsByEmail } : {}),
+    ...(hasRequesterSwitch ? { notify_requesters_by_email: props.notifyRequestersByEmail } : {}),
 });
+
+const notificationSwitches = [
+    hasAgentSwitch && {
+        field: 'notify_agents_by_email',
+        label: 'admin.settings.notify_agents_by_email',
+        help: 'admin.settings.notify_agents_by_email_desc',
+    },
+    hasRequesterSwitch && {
+        field: 'notify_requesters_by_email',
+        label: 'admin.settings.notify_requesters_by_email',
+        help: 'admin.settings.notify_requesters_by_email_desc',
+    },
+].filter(Boolean);
 
 const showAddForm = ref(false);
 const newAddress = ref({
@@ -225,6 +252,58 @@ const dkimStatusClasses = {
                         {{ addr.display_name ? `${addr.display_name} <${addr.email}>` : addr.email }}
                     </option>
                 </select>
+            </div>
+
+            <!-- Notifications: only for backends that send ticket email -->
+            <div
+                v-if="notificationSwitches.length"
+                class="rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-6"
+            >
+                <h3 class="mb-5 text-sm font-semibold text-[var(--esc-panel-text)]">
+                    {{ t('admin.settings.notifications') }}
+                </h3>
+                <div class="space-y-5">
+                    <div
+                        v-for="item in notificationSwitches"
+                        :key="item.field"
+                        class="flex items-center justify-between gap-4"
+                    >
+                        <div>
+                            <span
+                                :id="`${item.field}-label`"
+                                class="text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                            >
+                                {{ t(item.label) }}
+                            </span>
+                            <p :id="`${item.field}-help`" class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                                {{ t(item.help) }}
+                            </p>
+                            <p v-if="form.errors[item.field]" class="mt-1 text-xs text-rose-400">
+                                {{ form.errors[item.field] }}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            role="switch"
+                            :data-field="item.field"
+                            :aria-checked="form[item.field] ? 'true' : 'false'"
+                            :aria-labelledby="`${item.field}-label`"
+                            :aria-describedby="`${item.field}-help`"
+                            :class="[
+                                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
+                                form[item.field] ? 'bg-emerald-500' : 'bg-neutral-700',
+                            ]"
+                            @click="form[item.field] = !form[item.field]"
+                        >
+                            <span
+                                :class="[
+                                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform',
+                                    form[item.field] ? 'translate-x-5' : 'translate-x-0',
+                                ]"
+                            />
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <!-- Submit -->

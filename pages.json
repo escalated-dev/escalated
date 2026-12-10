@@ -603,7 +603,9 @@
         "Escalated/Admin/Settings/EmailSettings": {
             "props": [
                 "addresses",
-                "defaultReplyAddress"
+                "defaultReplyAddress",
+                "notifyAgentsByEmail",
+                "notifyRequestersByEmail"
             ],
             "required": []
         },
