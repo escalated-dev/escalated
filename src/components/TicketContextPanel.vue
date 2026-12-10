@@ -9,6 +9,7 @@ import PanelIcon from './PanelIcon.vue';
 import PluginSlot from './PluginSlot.vue';
 import KbArticleSearch from './KbArticleSearch.vue';
 import TicketSubjects from './TicketSubjects.vue';
+import AiSummary from './AiSummary.vue';
 
 /**
  * The customer and details beside a ticket: who the customer is, their other
@@ -28,6 +29,8 @@ const props = defineProps({
     kbSearchUrl: { type: String, default: '' },
     /** The composer can take an article link (not in a live chat). */
     canInsertArticle: { type: Boolean, default: false },
+    /** AI assist: where "Summarize" posts. Empty hides it. */
+    aiSummarizeUrl: { type: String, default: '' },
     /** `[{ id, text, created_at }]`: the ticket's activity, newest last. */
     history: { type: Array, default: () => [] },
     /** `[{ key, label, text, tone }]`: SLA targets. */
@@ -232,6 +235,7 @@ const rowLink =
         </div>
 
         <div class="min-h-0 flex-1 overflow-y-auto">
+            <AiSummary v-if="aiSummarizeUrl" :key="ticket.reference" :url="aiSummarizeUrl" />
             <section
                 v-for="section in sections"
                 :key="section.key"

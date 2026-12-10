@@ -59,7 +59,10 @@ const props = defineProps({
     currentUserId: { type: [Number, String], default: null },
     prefix: { type: String, default: 'support' },
     channelPrefix: { type: String, default: undefined },
-    /** `{ reply, note, status, priority, tags, assign, department, follow, macro, merge, snooze, unsnooze, pin, typing }` */
+    /**
+     * `{ reply, note, status, priority, tags, assign, department, follow, macro, merge, snooze, unsnooze, pin, typing }`,
+     * plus the AI assist URLs `aiSuggest`, `aiRewrite` and `aiSummarize` when it is on.
+     */
     routes: { type: Object, default: () => ({}) },
     /** The tickets before and after this one in the list it was opened from: `{ previous, next }`. */
     adjacent: { type: Object, default: () => ({}) },
@@ -1407,6 +1410,8 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                             }"
                             :typing-endpoint="routes.typing || ''"
                             :kb-search-url="routes.kbSearch || ''"
+                            :ai-suggest-url="routes.aiSuggest || ''"
+                            :ai-rewrite-url="routes.aiRewrite || ''"
                         />
                     </div>
                 </div>
@@ -1422,6 +1427,7 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                 :knowledge-base-url="knowledgeBaseUrl"
                 :kb-search-url="routes.kbSearch || ''"
                 :can-insert-article="!chat?.active"
+                :ai-summarize-url="routes.aiSummarize || ''"
                 :history="history"
                 :sla="slaItems"
                 :overlay="!contextInline"
