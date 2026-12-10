@@ -4,6 +4,20 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+- **"Replies by Email" settings on `Escalated/Admin/Settings`.** Controls for
+  agent reply by email (`agent_replies_enabled`,
+  `agent_replies_require_authentication`, `agent_replies_allowed_domains`,
+  `agent_replies_notify_on_rejection`), for what an emailed reply does to a
+  resolved or closed ticket (`reopen_on_requester_reply`,
+  `reopen_on_agent_reply`: `always`, `resolved_only` or `never`) and for
+  cutting quoted text from customer replies (`strip_quoted_requester_replies`).
+  A backend shows them by listing the keys in `supported_settings`; a backend
+  that sends no `supported_settings` neither shows nor posts them, so the
+  legacy payload is unchanged. An optional `agent_replies_notice` prop shows a
+  server-worded note in the section (for example when no signing secret is
+  set). English only, like the rest of the page.
+
 ### Fixed
 - **Presence no longer lists the agent as viewing their own ticket (#272).**
   An Echo presence channel's members include the current user, so with

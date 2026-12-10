@@ -568,6 +568,7 @@
         },
         "Escalated/Admin/Settings": {
             "props": [
+                "agent_replies_notice",
                 "departments",
                 "inbound_email_notice",
                 "scheduler",
