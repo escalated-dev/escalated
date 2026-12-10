@@ -246,6 +246,28 @@ describe('AgentShell rail', () => {
         setLocale('en');
     });
 
+    it('links to the AI assistants page only while the backend shares its URL', () => {
+        mountLayout('/support/agent/tickets');
+        expect(wrapper.find('[data-testid="esc-rail-ai-assistants"]').exists()).toBe(false);
+        wrapper.unmount();
+
+        for (const value of ['', null, 42]) {
+            mountLayout('/support/agent/tickets', {}, { mcp_connect_url: value });
+            expect(wrapper.find('[data-testid="esc-rail-ai-assistants"]').exists()).toBe(false);
+            wrapper.unmount();
+        }
+
+        mountLayout(
+            '/support/agent/ai-assistants',
+            {},
+            { mcp_connect_url: 'http://localhost/support/agent/ai-assistants' },
+        );
+        const link = wrapper.get('[data-testid="esc-rail-ai-assistants"]');
+        expect(link.attributes('href')).toBe('http://localhost/support/agent/ai-assistants');
+        expect(link.text()).toBe('AI assistants');
+        expect(link.attributes('aria-current')).toBe('page');
+    });
+
     it('shows the agent with an online status and a status menu, chat or not', async () => {
         mountLayout('/support/agent/tickets');
         const user = wrapper.get('[data-testid="esc-rail-user"]');

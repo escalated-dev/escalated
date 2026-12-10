@@ -61,6 +61,7 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: vi.fn(() => ({
         props: { escalated: { prefix: 'support' } },
     })),
+    Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
 }));
 
 vi.stubGlobal(
@@ -332,5 +333,36 @@ describe('Admin/Settings - inbound email notice', () => {
 
     it('shows no notice by default', () => {
         expect(mountSettings().find('[data-testid="inbound-email-notice"]').exists()).toBe(false);
+    });
+});
+
+describe('Admin/Settings - links to settings pages of their own', () => {
+    it('lists nothing when the backend sends no setting_pages', () => {
+        const wrapper = mountSettings();
+        expect(wrapper.find('[data-testid="settings-pages"]').exists()).toBe(false);
+    });
+
+    it('links each page the backend sends, with its description', () => {
+        const wrapper = mountSettings(
+            {},
+            {
+                setting_pages: [
+                    {
+                        key: 'mcp',
+                        label: 'MCP server',
+                        description: 'Let agents connect AI assistants.',
+                        url: '/support/admin/settings/mcp',
+                    },
+                    { key: 'broken', label: 'No URL' },
+                ],
+            },
+        );
+        const nav = wrapper.find('[data-testid="settings-pages"]');
+        expect(nav.text()).toContain('More settings');
+        const links = nav.findAll('a');
+        expect(links).toHaveLength(1);
+        expect(links[0].attributes('href')).toBe('/support/admin/settings/mcp');
+        expect(links[0].text()).toBe('MCP server');
+        expect(nav.text()).toContain('Let agents connect AI assistants.');
     });
 });

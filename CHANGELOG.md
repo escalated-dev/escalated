@@ -4,6 +4,29 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+- **Connect an AI assistant page for agents.** `Escalated/Agent/ConnectAiAssistant`
+  lets an agent name a connection and create an MCP token, shows the token once
+  next to the server URL, and fills both into four tabs: a prompt to paste into
+  Claude Code, a `claude_desktop_config.json` entry using `mcp-remote`, `mcp.json`
+  snippets for Cursor and VS Code, and a note on why the ChatGPT and claude.ai
+  web apps cannot connect yet (they need OAuth). Every snippet has a copy button.
+  It lists the agent's connections with last use and revokes one after an
+  inline confirmation. Create and revoke are JSON requests to the `create_url`
+  and `revoke_url_template` props. It says what an assistant may do under the
+  admin's settings and warns that ticket text is untrusted.
+- **MCP server settings page for admins.** `Escalated/Admin/Settings/Mcp` has the
+  three settings (`mcp_enabled`, `mcp_allow_customer_replies`,
+  `mcp_allow_ticket_updates`) and shows the endpoint URL.
+- **AI assistants link in the agent rail** when the backend shares
+  `escalated.mcp_connect_url` (it does only while MCP is on).
+- **Links to settings pages on Admin Settings.** An optional `setting_pages`
+  prop (`[{key, label, description?, url}]`) lists settings pages that live on
+  their own screen. A backend that sends nothing gets the page as before.
+- The API tokens list labels tokens of kind `mcp`.
+- Strings are under `mcp.*` and `setting_pages.*`, in English only; other
+  locales fall back to English.
+
 ### Fixed
 - **Presence no longer lists the agent as viewing their own ticket (#272).**
   An Echo presence channel's members include the current user, so with

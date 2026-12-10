@@ -17,7 +17,9 @@ const { t } = useI18n();
 // A token's kind, as the backend reports it ('browser_extension' for one
 // minted by the extension sign-in). Older backends send no kind at all.
 function kindLabel(kind) {
-    return kind === 'browser_extension' ? t('browser_extensions.kind_badge') : kind;
+    if (kind === 'browser_extension') return t('browser_extensions.kind_badge');
+    if (kind === 'mcp') return t('mcp.kind_badge');
+    return kind;
 }
 
 const dark = inject(

@@ -2,9 +2,10 @@
 import EscalatedLayout from '../../components/EscalatedLayout.vue';
 import PluginSlot from '../../components/PluginSlot.vue';
 import SchedulerWarning from '../../components/SchedulerWarning.vue';
-import { useForm, usePage } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import { usePluginExtensions } from '../../composables/usePluginExtensions';
+import { useI18n } from '../../composables/useI18n';
 
 const props = defineProps({
     settings: { type: Object, default: () => ({}) },
@@ -18,6 +19,11 @@ const props = defineProps({
      * when the backend cannot receive email yet (e.g. its config switch is off).
      */
     inbound_email_notice: { type: String, default: null },
+    /**
+     * Optional settings pages of their own, linked from this page:
+     * `[{ key, label, description?, url }]`. A backend that sends none gets no list.
+     */
+    setting_pages: { type: Array, default: null },
 });
 const supported = computed(() => (props.supported_settings === null ? null : new Set(props.supported_settings)));
 const supports = (key) => supported.value === null || supported.value.has(key);
@@ -114,6 +120,12 @@ const webhookBaseUrl = computed(() => {
 });
 
 const { getPageComponents } = usePluginExtensions();
+const { t } = useI18n();
+const settingPages = computed(() =>
+    (Array.isArray(props.setting_pages) ? props.setting_pages : []).filter(
+        (item) => item && typeof item.url === 'string' && item.url !== '' && typeof item.label === 'string',
+    ),
+);
 
 function submit() {
     form.transform((data) => Object.fromEntries(Object.entries(data).filter(([key]) => supports(key)))).post(
@@ -125,6 +137,24 @@ function submit() {
 <template>
     <EscalatedLayout title="Settings">
         <SchedulerWarning :scheduler="scheduler" class="mx-auto max-w-2xl" />
+        <nav
+            v-if="settingPages.length"
+            :aria-label="t('setting_pages.heading')"
+            data-testid="settings-pages"
+            class="mx-auto mb-6 max-w-2xl rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-6"
+        >
+            <h3 class="mb-3 text-sm font-semibold text-[var(--esc-panel-text)]">{{ t('setting_pages.heading') }}</h3>
+            <ul class="space-y-3">
+                <li v-for="item in settingPages" :key="item.key || item.url">
+                    <Link :href="item.url" class="text-sm font-medium text-[var(--esc-panel-accent)] hover:underline">
+                        {{ item.label }}
+                    </Link>
+                    <p v-if="item.description" class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                        {{ item.description }}
+                    </p>
+                </li>
+            </ul>
+        </nav>
         <form class="mx-auto max-w-2xl space-y-6" @submit.prevent="submit">
             <div
                 v-if="form.hasErrors"
