@@ -8,7 +8,9 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - **"Replies by Email" settings on `Escalated/Admin/Settings`.** Controls for
   agent reply by email (`agent_replies_enabled`,
   `agent_replies_require_authentication`, `agent_replies_allowed_domains`,
-  `agent_replies_notify_on_rejection`), for what an emailed reply does to a
+  `agent_replies_notify_on_rejection`, and `agent_replies_trusted_authserv_ids`,
+  the mail servers whose Authentication-Results header the sender check
+  trusts), for what an emailed reply does to a
   resolved or closed ticket (`reopen_on_requester_reply`,
   `reopen_on_agent_reply`: `always`, `resolved_only` or `never`) and for
   cutting quoted text from customer replies (`strip_quoted_requester_replies`).

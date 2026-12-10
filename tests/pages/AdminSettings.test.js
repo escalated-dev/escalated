@@ -341,6 +341,7 @@ describe('Admin/Settings - replies by email', () => {
         'agent_replies_require_authentication',
         'agent_replies_allowed_domains',
         'agent_replies_notify_on_rejection',
+        'agent_replies_trusted_authserv_ids',
         'reopen_on_requester_reply',
         'reopen_on_agent_reply',
         'strip_quoted_requester_replies',
@@ -361,6 +362,7 @@ describe('Admin/Settings - replies by email', () => {
         expect(section.text()).toContain('Agent Replies by Email');
         expect(wrapper.find('[data-testid="toggle-agent_replies_enabled"]').attributes('aria-pressed')).toBe('false');
         expect(wrapper.find('#agent-replies-allowed-domains').exists()).toBe(false);
+        expect(wrapper.find('#agent-replies-trusted-authserv-ids').exists()).toBe(false);
         expect(wrapper.find('[data-testid="toggle-agent_replies_require_authentication"]').exists()).toBe(false);
         // The reopen and quoting options do not depend on agent replies.
         expect(wrapper.find('#reopen-on-requester-reply').exists()).toBe(true);
@@ -375,6 +377,7 @@ describe('Admin/Settings - replies by email', () => {
                 agent_replies_require_authentication: true,
                 agent_replies_allowed_domains: 'example.com',
                 agent_replies_notify_on_rejection: true,
+                agent_replies_trusted_authserv_ids: '',
                 reopen_on_requester_reply: 'always',
                 reopen_on_agent_reply: 'never',
                 strip_quoted_requester_replies: false,
@@ -384,9 +387,12 @@ describe('Admin/Settings - replies by email', () => {
 
         expect(wrapper.find('#agent-replies-allowed-domains').element.value).toBe('example.com');
         expect(wrapper.find('#reopen-on-agent-reply').element.value).toBe('never');
+        expect(wrapper.find('[data-testid="email-replies-section"]').text()).toContain('Trusted Mail Servers');
+        expect(wrapper.find('[data-testid="email-replies-section"]').text()).toContain('Amazon SES needs nothing here');
 
         await wrapper.find('[data-testid="toggle-agent_replies_require_authentication"]').trigger('click');
         await wrapper.find('#agent-replies-allowed-domains').setValue('example.com, corp.example.net');
+        await wrapper.find('#agent-replies-trusted-authserv-ids').setValue('mx.google.com');
         await wrapper.find('#reopen-on-requester-reply').setValue('resolved_only');
         await wrapper.find('#reopen-on-agent-reply').setValue('always');
         await wrapper.find('[data-testid="toggle-strip_quoted_requester_replies"]').trigger('click');
@@ -397,6 +403,7 @@ describe('Admin/Settings - replies by email', () => {
             agent_replies_require_authentication: false,
             agent_replies_allowed_domains: 'example.com, corp.example.net',
             agent_replies_notify_on_rejection: true,
+            agent_replies_trusted_authserv_ids: 'mx.google.com',
             reopen_on_requester_reply: 'resolved_only',
             reopen_on_agent_reply: 'always',
             strip_quoted_requester_replies: true,
@@ -410,6 +417,7 @@ describe('Admin/Settings - replies by email', () => {
         expect(submittedData).toMatchObject({
             agent_replies_enabled: false,
             agent_replies_require_authentication: true,
+            agent_replies_trusted_authserv_ids: '',
             reopen_on_requester_reply: 'always',
             reopen_on_agent_reply: 'never',
             strip_quoted_requester_replies: false,

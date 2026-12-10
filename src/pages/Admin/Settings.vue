@@ -34,6 +34,7 @@ const EXPLICIT_SETTINGS = new Set([
     'agent_replies_require_authentication',
     'agent_replies_allowed_domains',
     'agent_replies_notify_on_rejection',
+    'agent_replies_trusted_authserv_ids',
     'reopen_on_requester_reply',
     'reopen_on_agent_reply',
     'strip_quoted_requester_replies',
@@ -69,6 +70,7 @@ const settingsData = () => ({
     agent_replies_require_authentication: props.settings.agent_replies_require_authentication ?? true,
     agent_replies_allowed_domains: props.settings.agent_replies_allowed_domains ?? '',
     agent_replies_notify_on_rejection: props.settings.agent_replies_notify_on_rejection ?? true,
+    agent_replies_trusted_authserv_ids: props.settings.agent_replies_trusted_authserv_ids ?? '',
     reopen_on_requester_reply: props.settings.reopen_on_requester_reply ?? 'always',
     reopen_on_agent_reply: props.settings.reopen_on_agent_reply ?? 'never',
     strip_quoted_requester_replies: props.settings.strip_quoted_requester_replies ?? false,
@@ -711,6 +713,27 @@ function submit() {
                                 v-model="form.agent_replies_allowed_domains"
                                 type="text"
                                 placeholder="example.com"
+                                class="mt-2 w-full max-w-sm rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
+                            />
+                        </div>
+
+                        <div v-if="supports('agent_replies_trusted_authserv_ids')">
+                            <label
+                                for="agent-replies-trusted-authserv-ids"
+                                class="block text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                                >Trusted Mail Servers</label
+                            >
+                            <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                                The name at the start of your own mail server's Authentication-Results header, for
+                                example mx.google.com. Separate with commas. Postmark, Mailgun and IMAP need this for
+                                the sender check; until it is set, staff replies through them are rejected. Amazon SES
+                                needs nothing here.
+                            </p>
+                            <input
+                                id="agent-replies-trusted-authserv-ids"
+                                v-model="form.agent_replies_trusted_authserv_ids"
+                                type="text"
+                                placeholder="mx.example.com"
                                 class="mt-2 w-full max-w-sm rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
                             />
                         </div>
