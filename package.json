@@ -84,7 +84,7 @@
         "@eslint/js": "^10.0.1",
         "@inertiajs/vue3": "^3.11.0",
         "@playwright/test": "^1.65.2",
-        "@storybook/addon-a11y": "^11.0.2",
+        "@storybook/addon-a11y": "^11.0.3",
         "@storybook/addon-docs": "^11.0.2",
         "@storybook/vue3-vite": "^11.0.2",
         "@tailwindcss/postcss": "^4.3.3",
