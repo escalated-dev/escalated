@@ -35,6 +35,11 @@ const props = defineProps({
     queue: { type: Object, default: null },
     /** Optional. `[{ id, name }]`: who the ticket can be assigned to. Without it only "Assign to me" is offered. */
     agents: { type: Array, default: null },
+    /**
+     * Optional. AI assist: `{ enabled, features: { suggest_reply, summarize, rewrite } }`,
+     * or null while it is off. Without it no AI action is shown.
+     */
+    ai: { type: Object, default: null },
 });
 // "#ESC-1042 Unable to export": the page heading and the browser tab.
 const pageTitle = computed(() => ticketPageTitle(props.ticket));
@@ -92,8 +97,25 @@ const routes = computed(() => {
         pin: routeOr('escalated.agent.tickets.pin', [reference, 0])
             ? (replyId) => routeOr('escalated.agent.tickets.pin', [reference, replyId])
             : null,
+        ...aiRoutes(reference),
     };
 });
+
+// AI assist URLs, only for the features the backend turned on. A host
+// without the named routes gets the documented paths under its prefix.
+function aiRoutes(reference) {
+    const features = props.ai?.enabled ? props.ai.features || {} : {};
+    const ticketBase = `${prefix.value}/agent/tickets/${encodeURIComponent(reference)}/ai`;
+    return {
+        aiSuggest: features.suggest_reply
+            ? routeOr('escalated.agent.tickets.ai.suggest-reply', reference) || `${ticketBase}/suggest-reply`
+            : '',
+        aiSummarize: features.summarize
+            ? routeOr('escalated.agent.tickets.ai.summarize', reference) || `${ticketBase}/summarize`
+            : '',
+        aiRewrite: features.rewrite ? routeOr('escalated.agent.ai.rewrite') || `${prefix.value}/agent/ai/rewrite` : '',
+    };
+}
 
 // Live chat mode detection
 const isChatMode = computed(() => props.ticket.channel === 'chat' && props.ticket.status === 'live');

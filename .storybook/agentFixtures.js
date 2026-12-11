@@ -466,6 +466,85 @@ export const kbArticles = [
  * Answers the agent panel's JSON routes in stories (the notifications feed, knowledge-base search),
  * so a story shows real-looking data without a backend.
  */
+const delay = (value, ms = 700) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+
+/** AI assist sample answers for stories. */
+export const aiDraft =
+    "Hi Sarah,\n\nThanks for the screenshot. The weekly export was timing out on large date ranges; I've restarted the export service and your report is running again. It should arrive within 15 minutes.\n\nIf it doesn't, reply here and I'll send the file by hand.\n\nMike";
+
+export const aiSummary =
+    'Key points: the weekly CSV export fails with a server error since Monday; the export job is timing out.\nCustomer wants: the report for this week.\nPending: confirm the export arrives after the restart.';
+
+function aiRewrite(text, action, language) {
+    if (action === 'translate') return `[${language}] ${text}`;
+    if (action === 'shorten') return text.split(/(?<=[.!?])\s+/)[0] || text;
+    if (action === 'formal') return `Dear customer,\n\n${text}\n\nKind regards`;
+    return text.charAt(0).toUpperCase() + text.slice(1).replace(/\s+/g, ' ').trim();
+}
+
+export const aiConnections = [
+    {
+        id: 1,
+        name: 'OpenAI (ChatGPT)',
+        driver: 'openai_compatible',
+        base_url: 'https://api.openai.com/v1',
+        model: 'gpt-4.1-mini',
+        is_active: true,
+        api_key_set: true,
+    },
+    {
+        id: 2,
+        name: 'Ollama (local)',
+        driver: 'openai_compatible',
+        base_url: 'http://localhost:11434/v1',
+        model: 'llama3.2',
+        is_active: false,
+        api_key_set: false,
+    },
+];
+
+export const aiUsage = [
+    {
+        id: 3,
+        created_at: new Date(Date.now() - 4 * 60000).toISOString(),
+        agent: 'Mike Agent',
+        feature: 'suggest_reply',
+        connection: 'OpenAI (ChatGPT)',
+        model: 'gpt-4.1-mini-2025-04-14',
+        input_tokens: 1840,
+        output_tokens: 162,
+        duration_ms: 2310,
+        status: 'success',
+        error: null,
+    },
+    {
+        id: 2,
+        created_at: new Date(Date.now() - 31 * 60000).toISOString(),
+        agent: 'Ana Lead',
+        feature: 'summarize',
+        connection: 'OpenAI (ChatGPT)',
+        model: 'gpt-4.1-mini-2025-04-14',
+        input_tokens: 2210,
+        output_tokens: 88,
+        duration_ms: 1480,
+        status: 'success',
+        error: null,
+    },
+    {
+        id: 1,
+        created_at: new Date(Date.now() - 95 * 60000).toISOString(),
+        agent: 'Mike Agent',
+        feature: 'rewrite',
+        connection: 'OpenAI (ChatGPT)',
+        model: null,
+        input_tokens: null,
+        output_tokens: null,
+        duration_ms: 60012,
+        status: 'error',
+        error: 'The provider did not answer within 60 seconds.',
+    },
+];
+
 export function mockAgentApi() {
     if (typeof window === 'undefined' || window.__escAgentApiMocked) return;
     window.__escAgentApiMocked = true;
@@ -477,6 +556,28 @@ export function mockAgentApi() {
             const q = new window.URL(url, window.location.href).searchParams.get('q') || '';
             const data = kbArticles.filter((a) => `${a.title} ${a.excerpt}`.toLowerCase().includes(q.toLowerCase()));
             return json({ data });
+        }
+        // AI assist: canned answers after a short pause, as a provider would.
+        if (url.includes('/ai/suggest-reply')) {
+            return delay(json({ draft: aiDraft }));
+        }
+        if (url.includes('/ai/summarize')) {
+            return delay(json({ summary: aiSummary }));
+        }
+        if (url.includes('/agent/ai/rewrite')) {
+            const body = JSON.parse(init.body || '{}');
+            return delay(json({ text: aiRewrite(body.text || '', body.action, body.language) }));
+        }
+        if (url.includes('/admin/settings/ai/test')) {
+            return delay(
+                json({ ok: true, message: 'Connected. The model answered in 412 ms.', model: 'gpt-4.1-mini' }),
+            );
+        }
+        if (url.includes('/admin/settings/ai/models')) {
+            return delay(json({ models: ['gpt-4.1', 'gpt-4.1-mini', 'gpt-4o-mini', 'o4-mini'] }));
+        }
+        if (url.includes('/admin/settings/ai/usage')) {
+            return delay(json({ data: aiUsage }));
         }
         if (url.includes('/agent/notifications')) {
             if ((init.method || 'GET') === 'POST') return json({ unread_count: 0 });

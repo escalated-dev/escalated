@@ -24,7 +24,10 @@ export default {
     parameters: { layout: 'fullscreen' },
 };
 
-function render(mode, { withList = true, escalated = {}, ticket = ticketDetail, list = rememberedInbox } = {}) {
+function render(
+    mode,
+    { withList = true, escalated = {}, ticket = ticketDetail, list = rememberedInbox, ai = null } = {},
+) {
     const shared = {
         auth: { user: agentUser },
         escalated: { ...sharedEscalated, ...escalated },
@@ -41,6 +44,7 @@ function render(mode, { withList = true, escalated = {}, ticket = ticketDetail, 
         inbox: inboxProp,
         queue: { key: 'mine', title: 'My inbox' },
         followers_count: 2,
+        ai,
     };
     return () => ({
         components: { TicketShow, AgentFrame },
@@ -218,4 +222,15 @@ export const ComposerArticleLinkLight = {
     render: render('light'),
     loaders: [async () => mockAgentApi()],
     play: pickArticle,
+};
+
+/** AI assist on: Suggest reply and Rewrite in the composer, Summarize in the sidebar. */
+const aiOn = { enabled: true, features: { suggest_reply: true, summarize: true, rewrite: true } };
+export const AiAssistDark = {
+    render: render('dark', { ai: aiOn }),
+    loaders: [async () => mockAgentApi()],
+};
+export const AiAssistLight = {
+    render: render('light', { ai: aiOn }),
+    loaders: [async () => mockAgentApi()],
 };

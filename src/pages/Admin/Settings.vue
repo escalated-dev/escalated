@@ -24,9 +24,29 @@ const props = defineProps({
      * `[{ key, label, description?, url }]`. A backend that sends none gets no list.
      */
     setting_pages: { type: Array, default: null },
+    /**
+     * Optional server-worded note shown in the "Replies by email" section when
+     * agent replies cannot be turned on yet (e.g. no inbound signing secret).
+     */
+    agent_replies_notice: { type: String, default: null },
 });
+/**
+ * Settings added after `supported_settings` existed. They only work on a
+ * backend that implements them, so they are shown and posted only when the
+ * backend lists them, never under the legacy "everything" default.
+ */
+const EXPLICIT_SETTINGS = new Set([
+    'agent_replies_enabled',
+    'agent_replies_require_authentication',
+    'agent_replies_allowed_domains',
+    'agent_replies_notify_on_rejection',
+    'agent_replies_trusted_authserv_ids',
+    'reopen_on_requester_reply',
+    'reopen_on_agent_reply',
+    'strip_quoted_requester_replies',
+]);
 const supported = computed(() => (props.supported_settings === null ? null : new Set(props.supported_settings)));
-const supports = (key) => supported.value === null || supported.value.has(key);
+const supports = (key) => (supported.value === null ? !EXPLICIT_SETTINGS.has(key) : supported.value.has(key));
 const supportsAny = (keys) => keys.some(supports);
 const page = usePage();
 // Absolute, so the snippet also works when pasted into another site.
@@ -52,6 +72,14 @@ const settingsData = () => ({
     imap_username: props.settings.imap_username ?? '',
     imap_password: props.settings.imap_password ?? '',
     imap_mailbox: props.settings.imap_mailbox ?? 'INBOX',
+    agent_replies_enabled: props.settings.agent_replies_enabled ?? false,
+    agent_replies_require_authentication: props.settings.agent_replies_require_authentication ?? true,
+    agent_replies_allowed_domains: props.settings.agent_replies_allowed_domains ?? '',
+    agent_replies_notify_on_rejection: props.settings.agent_replies_notify_on_rejection ?? true,
+    agent_replies_trusted_authserv_ids: props.settings.agent_replies_trusted_authserv_ids ?? '',
+    reopen_on_requester_reply: props.settings.reopen_on_requester_reply ?? 'always',
+    reopen_on_agent_reply: props.settings.reopen_on_agent_reply ?? 'never',
+    strip_quoted_requester_replies: props.settings.strip_quoted_requester_replies ?? false,
     show_powered_by: props.settings.show_powered_by ?? true,
     widget_enabled: props.settings.widget_enabled ?? false,
     widget_color: props.settings.widget_color ?? '#4F46E5',
@@ -119,6 +147,25 @@ const webhookBaseUrl = computed(() => {
     return `${origin}/${prefix}/inbound`;
 });
 
+const REOPEN_OPTIONS = [
+    { value: 'always', label: 'Reopen resolved and closed tickets' },
+    { value: 'resolved_only', label: 'Reopen resolved tickets only' },
+    { value: 'never', label: 'Never change the status' },
+];
+
+const AGENT_REPLY_TOGGLES = [
+    {
+        key: 'agent_replies_require_authentication',
+        label: 'Require sender authentication',
+        description: "Accept a reply only when DMARC passes, or SPF and DKIM both pass, for the sender's domain.",
+    },
+    {
+        key: 'agent_replies_notify_on_rejection',
+        label: 'Tell staff when a reply is rejected',
+        description: 'Email the staff member at their account address, at most three times an hour.',
+    },
+];
+
 const { getPageComponents } = usePluginExtensions();
 const { t } = useI18n();
 const settingPages = computed(() =>
@@ -126,6 +173,17 @@ const settingPages = computed(() =>
         (item) => item && typeof item.url === 'string' && item.url !== '' && typeof item.label === 'string',
     ),
 );
+
+// AI assist has its own page. Linked only when the backend registers it, so a
+// backend without AI assist shows nothing new here.
+const aiAssistUrl = computed(() => {
+    try {
+        const url = route('escalated.admin.settings.ai');
+        return typeof url === 'string' && url !== '#' ? url : '';
+    } catch {
+        return '';
+    }
+});
 
 function submit() {
     form.transform((data) => Object.fromEntries(Object.entries(data).filter(([key]) => supports(key)))).post(
@@ -155,6 +213,22 @@ function submit() {
                 </li>
             </ul>
         </nav>
+        <Link
+            v-if="aiAssistUrl"
+            :href="aiAssistUrl"
+            class="mx-auto mb-6 flex max-w-2xl items-center justify-between gap-4 rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-4 hover:bg-[var(--esc-panel-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--esc-panel-accent)]"
+            data-testid="esc-settings-ai-link"
+        >
+            <span>
+                <span class="block text-sm font-semibold text-[var(--esc-panel-text)]">{{
+                    t('ai_assist.admin.settings_link')
+                }}</span>
+                <span class="mt-0.5 block text-xs text-[var(--esc-panel-text-muted)]">{{
+                    t('ai_assist.admin.settings_link_description')
+                }}</span>
+            </span>
+            <span aria-hidden="true" class="text-[var(--esc-panel-text-muted)]">&rsaquo;</span>
+        </Link>
         <form class="mx-auto max-w-2xl space-y-6" @submit.prevent="submit">
             <div
                 v-if="form.hasErrors"
@@ -603,6 +677,193 @@ function submit() {
                             </div>
                         </template>
                     </template>
+                </div>
+            </div>
+
+            <!-- Replies by email -->
+            <div
+                v-if="agent_replies_notice || supportsAny([...EXPLICIT_SETTINGS])"
+                class="rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-6"
+                data-testid="email-replies-section"
+            >
+                <h3 class="mb-5 text-sm font-semibold text-[var(--esc-panel-text)]">Replies by Email</h3>
+                <div class="space-y-5">
+                    <p
+                        v-if="agent_replies_notice"
+                        class="text-sm text-[var(--esc-panel-text-muted)]"
+                        data-testid="agent-replies-notice"
+                    >
+                        {{ agent_replies_notice }}
+                    </p>
+
+                    <label v-if="supports('agent_replies_enabled')" class="flex items-center justify-between">
+                        <div>
+                            <span class="text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                                >Agent Replies by Email</span
+                            >
+                            <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                                Staff can answer a ticket notification from their own mailbox. The reply posts on the
+                                ticket and is emailed to the customer.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            data-testid="toggle-agent_replies_enabled"
+                            :aria-pressed="form.agent_replies_enabled ? 'true' : 'false'"
+                            :class="[
+                                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
+                                form.agent_replies_enabled ? 'bg-emerald-500' : 'bg-neutral-700',
+                            ]"
+                            @click="form.agent_replies_enabled = !form.agent_replies_enabled"
+                        >
+                            <span
+                                :class="[
+                                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform',
+                                    form.agent_replies_enabled ? 'translate-x-5' : 'translate-x-0',
+                                ]"
+                            />
+                        </button>
+                    </label>
+
+                    <template v-if="form.agent_replies_enabled">
+                        <template v-for="toggle in AGENT_REPLY_TOGGLES" :key="toggle.key">
+                            <label v-if="supports(toggle.key)" class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-sm font-medium text-[var(--esc-panel-text-secondary)]">{{
+                                        toggle.label
+                                    }}</span>
+                                    <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                                        {{ toggle.description }}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    :data-testid="`toggle-${toggle.key}`"
+                                    :aria-pressed="form[toggle.key] ? 'true' : 'false'"
+                                    :class="[
+                                        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
+                                        form[toggle.key] ? 'bg-emerald-500' : 'bg-neutral-700',
+                                    ]"
+                                    @click="form[toggle.key] = !form[toggle.key]"
+                                >
+                                    <span
+                                        :class="[
+                                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform',
+                                            form[toggle.key] ? 'translate-x-5' : 'translate-x-0',
+                                        ]"
+                                    />
+                                </button>
+                            </label>
+                        </template>
+
+                        <div v-if="supports('agent_replies_allowed_domains')">
+                            <label
+                                for="agent-replies-allowed-domains"
+                                class="block text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                                >Allowed Sender Domains</label
+                            >
+                            <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                                Separate with commas. Leave empty to accept staff replies from any domain.
+                            </p>
+                            <input
+                                id="agent-replies-allowed-domains"
+                                v-model="form.agent_replies_allowed_domains"
+                                type="text"
+                                placeholder="example.com"
+                                class="mt-2 w-full max-w-sm rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
+                            />
+                        </div>
+
+                        <div v-if="supports('agent_replies_trusted_authserv_ids')">
+                            <label
+                                for="agent-replies-trusted-authserv-ids"
+                                class="block text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                                >Trusted Mail Servers</label
+                            >
+                            <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                                The name at the start of your own mail server's Authentication-Results header, for
+                                example mx.google.com. Separate with commas. Postmark, Mailgun and IMAP need this for
+                                the sender check; until it is set, staff replies through them are rejected. Amazon SES
+                                needs nothing here.
+                            </p>
+                            <input
+                                id="agent-replies-trusted-authserv-ids"
+                                v-model="form.agent_replies_trusted_authserv_ids"
+                                type="text"
+                                placeholder="mx.example.com"
+                                class="mt-2 w-full max-w-sm rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
+                            />
+                        </div>
+                    </template>
+
+                    <div v-if="supports('reopen_on_requester_reply')">
+                        <label
+                            for="reopen-on-requester-reply"
+                            class="block text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                            >When a Customer Replies by Email</label
+                        >
+                        <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                            What the reply does to a resolved or closed ticket.
+                        </p>
+                        <select
+                            id="reopen-on-requester-reply"
+                            v-model="form.reopen_on_requester_reply"
+                            class="mt-2 w-72 rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
+                        >
+                            <option v-for="option in REOPEN_OPTIONS" :key="option.value" :value="option.value">
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div v-if="supports('reopen_on_agent_reply')">
+                        <label
+                            for="reopen-on-agent-reply"
+                            class="block text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                            >When Staff Reply by Email</label
+                        >
+                        <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                            What the reply does to a resolved or closed ticket. Internal notes never change it.
+                        </p>
+                        <select
+                            id="reopen-on-agent-reply"
+                            v-model="form.reopen_on_agent_reply"
+                            class="mt-2 w-72 rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
+                        >
+                            <option v-for="option in REOPEN_OPTIONS" :key="option.value" :value="option.value">
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <label v-if="supports('strip_quoted_requester_replies')" class="flex items-center justify-between">
+                        <div>
+                            <span class="text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                                >Remove Quoted Text from Customer Replies</span
+                            >
+                            <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                                Save only the new text above the quoted message. Staff replies by email are always
+                                trimmed.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            data-testid="toggle-strip_quoted_requester_replies"
+                            :aria-pressed="form.strip_quoted_requester_replies ? 'true' : 'false'"
+                            :class="[
+                                'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
+                                form.strip_quoted_requester_replies ? 'bg-emerald-500' : 'bg-neutral-700',
+                            ]"
+                            @click="form.strip_quoted_requester_replies = !form.strip_quoted_requester_replies"
+                        >
+                            <span
+                                :class="[
+                                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition-transform',
+                                    form.strip_quoted_requester_replies ? 'translate-x-5' : 'translate-x-0',
+                                ]"
+                            />
+                        </button>
+                    </label>
                 </div>
             </div>
 

@@ -55,6 +55,7 @@
         "Escalated/Admin/Roles/Form",
         "Escalated/Admin/Roles/Index",
         "Escalated/Admin/Settings",
+        "Escalated/Admin/Settings/AiAssist",
         "Escalated/Admin/Settings/CsatSettings",
         "Escalated/Admin/Settings/DataRetention",
         "Escalated/Admin/Settings/DatabaseConnection",
@@ -570,6 +571,7 @@
         },
         "Escalated/Admin/Settings": {
             "props": [
+                "agent_replies_notice",
                 "departments",
                 "inbound_email_notice",
                 "scheduler",
@@ -577,6 +579,15 @@
                 "settings",
                 "supported_settings",
                 "update_url"
+            ],
+            "required": []
+        },
+        "Escalated/Admin/Settings/AiAssist": {
+            "props": [
+                "connections",
+                "drivers",
+                "settings",
+                "usage"
             ],
             "required": []
         },
@@ -606,7 +617,9 @@
         "Escalated/Admin/Settings/EmailSettings": {
             "props": [
                 "addresses",
-                "defaultReplyAddress"
+                "defaultReplyAddress",
+                "notifyAgentsByEmail",
+                "notifyRequestersByEmail"
             ],
             "required": []
         },
@@ -839,6 +852,7 @@
         "Escalated/Agent/TicketShow": {
             "props": [
                 "agents",
+                "ai",
                 "cannedResponses",
                 "customActions",
                 "departments",
