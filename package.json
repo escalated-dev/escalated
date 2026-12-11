@@ -97,7 +97,7 @@
         "eslint-plugin-vue": "^10.13.0",
         "happy-dom": "^21.0.4",
         "husky": "^9.1.7",
-        "lint-staged": "^17.6.3",
+        "lint-staged": "^17.7.0",
         "playwright": "^1.65.2",
         "postcss": "^8.5.34",
         "prettier": "^3.10.2",
