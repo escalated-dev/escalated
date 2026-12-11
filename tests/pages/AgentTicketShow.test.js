@@ -1119,3 +1119,51 @@ describe('Agent/TicketShow focus rings', () => {
         expect(unringed(wrapper.element)).toEqual([]);
     });
 });
+
+describe('Agent/TicketShow AI assist', () => {
+    const allOn = { enabled: true, features: { suggest_reply: true, summarize: true, rewrite: true } };
+
+    async function openContext() {
+        await wrapper.get('[data-testid="esc-context-toggle"]').trigger('click');
+    }
+
+    it('shows no AI actions while the ai prop is null, the default', async () => {
+        mountPage();
+        await openContext();
+        expect(wrapper.find('[data-testid="esc-composer-ai-suggest"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="esc-composer-ai-rewrite"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="esc-ai-summary"]').exists()).toBe(false);
+    });
+
+    it('offers Suggest reply, Rewrite and Summarize when they are on', async () => {
+        mountPage({ ai: allOn });
+        await openContext();
+        expect(wrapper.find('[data-testid="esc-composer-ai-suggest"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="esc-composer-ai-rewrite"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="esc-ai-summary"]').exists()).toBe(true);
+    });
+
+    it('leaves out the features the admin turned off', async () => {
+        mountPage({ ai: { enabled: true, features: { suggest_reply: false, summarize: false, rewrite: true } } });
+        await openContext();
+        expect(wrapper.find('[data-testid="esc-composer-ai-suggest"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="esc-composer-ai-rewrite"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="esc-ai-summary"]').exists()).toBe(false);
+    });
+
+    it('posts to the named routes', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({}) });
+        mountPage({ ai: allOn });
+        vi.stubGlobal('fetch', fetchMock);
+        await wrapper.get('[data-testid="esc-composer-ai-suggest"]').trigger('click');
+        await openContext();
+        await wrapper.get('[data-testid="esc-ai-summarize"]').trigger('click');
+        await flushPromises();
+
+        const urls = fetchMock.mock.calls.map(([url]) => url);
+        expect(urls).toEqual([
+            '/escalated.agent.tickets.ai.suggest-reply/ESC-1042',
+            '/escalated.agent.tickets.ai.summarize/ESC-1042',
+        ]);
+    });
+});

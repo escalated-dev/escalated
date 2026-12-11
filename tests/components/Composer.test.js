@@ -361,3 +361,143 @@ describe('Composer attachments and drafts', () => {
         expect(wrapper.find('[data-testid="esc-composer-discard"]').exists()).toBe(false);
     });
 });
+
+describe('Composer AI assist', () => {
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    let fetchMock;
+
+    function answer(status, data) {
+        fetchMock.mockResolvedValueOnce({ ok: status < 400, status, json: () => Promise.resolve(data) });
+    }
+
+    beforeEach(() => {
+        fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('shows no AI buttons without the AI URLs', () => {
+        mountComposer();
+        expect(wrapper.find('[data-testid="esc-composer-ai-suggest"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="esc-composer-ai-rewrite"]').exists()).toBe(false);
+    });
+
+    it('puts a suggested reply in the box without sending it, and undo restores the text', async () => {
+        answer(200, { draft: 'Hi Sarah, the export is running again.' });
+        mountComposer({ aiSuggestUrl: '/tickets/ESC-1/ai/suggest-reply' });
+        await input().setValue('My own start');
+
+        await wrapper.get('[data-testid="esc-composer-ai-suggest"]').trigger('click');
+        await flush();
+        await nextTick();
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/tickets/ESC-1/ai/suggest-reply',
+            expect.objectContaining({ method: 'POST', body: '{}' }),
+        );
+        expect(input().element.value).toBe('Hi Sarah, the export is running again.');
+        expect(post).not.toHaveBeenCalled();
+
+        await wrapper.get('[data-testid="esc-composer-ai-undo"]').trigger('click');
+        expect(input().element.value).toBe('My own start');
+        expect(wrapper.find('[data-testid="esc-composer-ai-undo"]').exists()).toBe(false);
+    });
+
+    it('hides Suggest reply on an internal note', async () => {
+        mountComposer({ aiSuggestUrl: '/suggest', aiRewriteUrl: '/rewrite', mode: 'note' });
+        expect(wrapper.find('[data-testid="esc-composer-ai-suggest"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="esc-composer-ai-rewrite"]').exists()).toBe(true);
+    });
+
+    it('rewrites the text with the chosen action', async () => {
+        answer(200, { text: 'Could you send a screenshot, please?' });
+        mountComposer({ aiRewriteUrl: '/ai/rewrite' });
+        await input().setValue('send screenshot');
+
+        await wrapper.get('[data-testid="esc-composer-ai-rewrite"]').trigger('click');
+        const items = wrapper.findAll('[role="menuitem"]').map((item) => item.text());
+        expect(items).toEqual([
+            'Improve writing',
+            'Make shorter',
+            'More formal',
+            'More friendly',
+            'Fix spelling and grammar',
+            'Translate to…',
+        ]);
+        await wrapper
+            .findAll('[role="menuitem"]')
+            .find((item) => item.text() === 'More formal')
+            .trigger('click');
+        await flush();
+        await nextTick();
+
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('/ai/rewrite');
+        expect(JSON.parse(init.body)).toEqual({ text: 'send screenshot', action: 'formal' });
+        expect(input().element.value).toBe('Could you send a screenshot, please?');
+
+        await wrapper.get('[data-testid="esc-composer-ai-undo"]').trigger('click');
+        expect(input().element.value).toBe('send screenshot');
+    });
+
+    it('asks for a language before translating', async () => {
+        answer(200, { text: 'Hola' });
+        mountComposer({ aiRewriteUrl: '/ai/rewrite' });
+        await input().setValue('Hello');
+        await wrapper.get('[data-testid="esc-composer-ai-rewrite"]').trigger('click');
+        await wrapper
+            .findAll('[role="menuitem"]')
+            .find((item) => item.text() === 'Translate to…')
+            .trigger('click');
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        await wrapper.get('[data-testid="esc-composer-ai-language"]').setValue('Spanish');
+        await wrapper.get('[data-testid="esc-composer-ai-translate"]').trigger('submit');
+        await flush();
+        await nextTick();
+
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+            text: 'Hello',
+            action: 'translate',
+            language: 'Spanish',
+        });
+        expect(input().element.value).toBe('Hola');
+    });
+
+    it('does not call the provider to rewrite an empty box', async () => {
+        mountComposer({ aiRewriteUrl: '/ai/rewrite' });
+        await wrapper.get('[data-testid="esc-composer-ai-rewrite"]').trigger('click');
+        await wrapper.findAll('[role="menuitem"]')[0].trigger('click');
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-testid="esc-composer-ai-error"]').text()).toContain('Write something first');
+    });
+
+    it('shows the provider error and keeps the text', async () => {
+        answer(422, { message: 'The provider answered 401: Incorrect API key provided.' });
+        mountComposer({ aiSuggestUrl: '/suggest' });
+        await input().setValue('Keep me');
+        await wrapper.get('[data-testid="esc-composer-ai-suggest"]').trigger('click');
+        await flush();
+        await nextTick();
+
+        expect(wrapper.get('[data-testid="esc-composer-ai-error"]').text()).toBe(
+            'The provider answered 401: Incorrect API key provided.',
+        );
+        expect(input().element.value).toBe('Keep me');
+        expect(wrapper.find('[data-testid="esc-composer-ai-undo"]').exists()).toBe(false);
+    });
+
+    it('says when the agent is over the rate limit', async () => {
+        answer(429, { message: 'Too Many Attempts.' });
+        mountComposer({ aiSuggestUrl: '/suggest' });
+        await wrapper.get('[data-testid="esc-composer-ai-suggest"]').trigger('click');
+        await flush();
+        await nextTick();
+        expect(wrapper.get('[data-testid="esc-composer-ai-error"]').text()).toBe(
+            'Too many AI requests. Try again in a minute.',
+        );
+    });
+});

@@ -11,6 +11,7 @@ import MentionDropdown from './MentionDropdown.vue';
 import PanelIcon from './PanelIcon.vue';
 import PanelMenu from './PanelMenu.vue';
 import { requestHeaders } from '../utils/http';
+import { postAi } from '../utils/aiAssist';
 
 /**
  * The agent composer: Reply / Internal note tabs, a formatting toolbar,
@@ -24,6 +25,10 @@ import { requestHeaders } from '../utils/http';
  *
  * It posts `{ body, is_internal_note, attachments }` to `replyAction` or
  * `noteAction`, like ReplyComposer.
+ *
+ * AI assist (optional): with `aiSuggestUrl` the toolbar offers "Suggest
+ * reply", and with `aiRewriteUrl` a "Rewrite" menu. Either replaces the text
+ * in the box, never sends it, and "Undo" puts the previous text back.
  */
 const props = defineProps({
     replyAction: { type: String, default: '' },
@@ -41,6 +46,10 @@ const props = defineProps({
     recipient: { type: Object, default: null },
     /** The host's `escalated.agent.kb.search` URL; with it the toolbar offers "Insert article link". */
     kbSearchUrl: { type: String, default: '' },
+    /** AI assist: where "Suggest reply" posts (answers `{ draft }`). Empty hides it. */
+    aiSuggestUrl: { type: String, default: '' },
+    /** AI assist: where "Rewrite" posts `{ text, action, language? }` (answers `{ text }`). Empty hides it. */
+    aiRewriteUrl: { type: String, default: '' },
 });
 
 const emit = defineEmits(['update:mode', 'sent']);
@@ -60,6 +69,8 @@ watch(
 function setMode(mode) {
     if (mode === 'reply' && !canReply.value) return;
     saveDraft();
+    aiUndo.value = null;
+    aiError.value = '';
     currentMode.value = mode;
     emit('update:mode', mode);
     body.value = loadDraft();
@@ -113,6 +124,7 @@ function discard() {
     body.value = '';
     files.value = [];
     sendError.value = '';
+    aiUndo.value = null;
     clearDraft();
     nextTick(autosize);
 }
@@ -147,6 +159,12 @@ onBeforeUnmount(() => {
 // --- Editing ---------------------------------------------------------------
 const rootRef = ref(null);
 const textareaRef = ref(null);
+// AI assist state (the functions are further down).
+const aiBusy = ref('');
+const aiError = ref('');
+const aiUndo = ref(null);
+const rewriteOpen = ref(false);
+const translateOpen = ref(false);
 const focused = ref(false);
 const dragging = ref(false);
 const hasContent = computed(() => !!body.value.trim() || files.value.length > 0);
@@ -158,6 +176,11 @@ const expanded = computed(
         emojiOpen.value ||
         kbOpen.value ||
         sendMenuOpen.value ||
+        rewriteOpen.value ||
+        translateOpen.value ||
+        !!aiBusy.value ||
+        !!aiError.value ||
+        !!aiUndo.value ||
         !!sendError.value ||
         submitting.value,
 );
@@ -417,6 +440,7 @@ function submit(thenStatus = null) {
             }
             body.value = '';
             files.value = [];
+            aiUndo.value = null;
             clearDraft(mode);
             nextTick(autosize);
             emit('sent', { mode, status: thenStatus });
@@ -438,6 +462,87 @@ function onSendMenu(item) {
     submit(item.key);
 }
 
+// --- AI assist -------------------------------------------------------------------
+// The answer replaces the text in the box; nothing is sent. The text it
+// replaced is kept so "Undo" can put it back.
+const translateLanguage = ref('');
+const translateInputRef = ref(null);
+const showSuggest = computed(() => !!props.aiSuggestUrl && canReply.value && !isNote.value);
+const showRewrite = computed(() => !!props.aiRewriteUrl);
+const rewriteItems = computed(() =>
+    ['improve', 'shorten', 'formal', 'friendly', 'proofread', 'translate'].map((key) => ({
+        key,
+        label: t(`ai_assist.composer.actions.${key}`),
+    })),
+);
+
+async function runAi(kind, url, payload, pick) {
+    if (aiBusy.value || !url) return;
+    aiBusy.value = kind;
+    aiError.value = '';
+    const before = body.value;
+    try {
+        const text = pick(await postAi(url, payload));
+        if (typeof text !== 'string' || !text.trim()) throw new Error('');
+        aiUndo.value = { text: before };
+        body.value = text;
+        saveDraft();
+        nextTick(() => {
+            autosize();
+            textareaRef.value?.focus();
+        });
+    } catch (error) {
+        aiError.value =
+            error?.status === 429
+                ? t('ai_assist.composer.rate_limited')
+                : error?.message || t('ai_assist.composer.failed');
+    } finally {
+        aiBusy.value = '';
+    }
+}
+
+function suggestReply() {
+    runAi('suggest', props.aiSuggestUrl, {}, (data) => data?.draft);
+}
+
+function rewrite(action, language = null) {
+    if (!body.value.trim()) {
+        aiError.value = t('ai_assist.composer.rewrite_empty');
+        return;
+    }
+    const payload = { text: body.value, action };
+    if (language) payload.language = language;
+    runAi('rewrite', props.aiRewriteUrl, payload, (data) => data?.text);
+}
+
+function onRewriteMenu(item) {
+    if (item.key === 'translate') {
+        translateOpen.value = true;
+        nextTick(() => translateInputRef.value?.focus());
+        return;
+    }
+    rewrite(item.key);
+}
+
+function submitTranslate() {
+    const language = translateLanguage.value.trim();
+    if (!language) return;
+    translateOpen.value = false;
+    rewrite('translate', language);
+}
+
+function undoAi() {
+    if (!aiUndo.value) return;
+    body.value = aiUndo.value.text;
+    aiUndo.value = null;
+    aiError.value = '';
+    saveDraft();
+    nextTick(() => {
+        autosize();
+        textareaRef.value?.focus();
+    });
+}
+
 function focus(mode) {
     if (mode && mode !== currentMode.value) setMode(mode);
     nextTick(() => textareaRef.value?.focus());
@@ -447,6 +552,8 @@ watch(expanded, () => nextTick(autosize));
 
 defineExpose({ focus, setMode, insertArticle });
 
+const aiButton =
+    'flex h-7 items-center gap-1 rounded-[var(--esc-radius,6px)] px-1.5 text-[13px] text-[var(--esc-panel-text-secondary)] hover:bg-[var(--esc-panel-hover)] hover:text-[var(--esc-panel-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--esc-panel-accent)] disabled:cursor-not-allowed disabled:opacity-50';
 const toolButton =
     'flex h-7 w-7 items-center justify-center rounded-[var(--esc-radius,6px)] text-[var(--esc-panel-text-tertiary)] hover:bg-[var(--esc-panel-hover)] hover:text-[var(--esc-panel-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--esc-panel-accent)]';
 </script>
@@ -554,6 +661,52 @@ const toolButton =
                 @close="closeMentions"
             />
         </div>
+
+        <p
+            v-if="aiError"
+            role="alert"
+            class="flex items-start gap-1.5 px-3 pb-2 text-[13px] text-[var(--esc-sla-breach)]"
+            data-testid="esc-composer-ai-error"
+        >
+            <PanelIcon name="warning" class="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{{ aiError }}</span>
+        </p>
+
+        <form
+            v-if="translateOpen"
+            class="flex flex-wrap items-center gap-2 px-3 pb-2"
+            data-testid="esc-composer-ai-translate"
+            @submit.prevent="submitTranslate"
+            @keydown.esc.stop="translateOpen = false"
+        >
+            <label class="text-[13px] text-[var(--esc-panel-text-secondary)]" for="esc-ai-translate-language">{{
+                t('ai_assist.composer.translate_label')
+            }}</label>
+            <input
+                id="esc-ai-translate-language"
+                ref="translateInputRef"
+                v-model="translateLanguage"
+                type="text"
+                maxlength="60"
+                :placeholder="t('ai_assist.composer.translate_placeholder')"
+                class="h-7 min-w-0 flex-1 rounded-[var(--esc-radius,6px)] border border-[var(--esc-panel-border-input)] bg-transparent px-2 text-[13px] text-[var(--esc-panel-text)] placeholder-[var(--esc-panel-text-tertiary)] focus:border-[var(--esc-panel-accent)] focus:outline-none"
+                data-testid="esc-composer-ai-language"
+            />
+            <button
+                type="submit"
+                :disabled="!translateLanguage.trim()"
+                class="h-7 rounded-[var(--esc-radius,6px)] border border-[var(--esc-panel-border-input)] px-2.5 text-[13px] text-[var(--esc-panel-text)] hover:bg-[var(--esc-panel-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--esc-panel-accent)] disabled:opacity-50"
+            >
+                {{ t('ai_assist.composer.translate_go') }}
+            </button>
+            <button
+                type="button"
+                class="h-7 rounded-[var(--esc-radius,6px)] px-2 text-[13px] text-[var(--esc-panel-text-tertiary)] hover:text-[var(--esc-panel-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--esc-panel-accent)]"
+                @click="translateOpen = false"
+            >
+                {{ t('ai_assist.admin.cancel') }}
+            </button>
+        </form>
 
         <p
             v-if="sendError"
@@ -722,6 +875,62 @@ const toolButton =
             >
                 <PanelIcon name="list" class="h-4 w-4" />
             </button>
+
+            <!-- AI assist -->
+            <template v-if="showSuggest || showRewrite">
+                <span class="mx-1 h-4 w-px bg-[var(--esc-panel-border)]" aria-hidden="true"></span>
+                <button
+                    v-if="showSuggest"
+                    type="button"
+                    :class="aiButton"
+                    :disabled="!!aiBusy"
+                    :aria-busy="aiBusy === 'suggest' ? 'true' : undefined"
+                    :title="t('ai_assist.composer.suggest_title')"
+                    data-testid="esc-composer-ai-suggest"
+                    @click="suggestReply"
+                >
+                    <PanelIcon name="sparkles" :class="['h-4 w-4', aiBusy === 'suggest' ? 'animate-pulse' : '']" />
+                    <span class="max-sm:sr-only">{{
+                        aiBusy === 'suggest' ? t('ai_assist.composer.suggesting') : t('ai_assist.composer.suggest')
+                    }}</span>
+                </button>
+                <div v-if="showRewrite" class="relative">
+                    <button
+                        type="button"
+                        :class="aiButton"
+                        :disabled="!!aiBusy"
+                        aria-haspopup="menu"
+                        :aria-expanded="rewriteOpen ? 'true' : 'false'"
+                        :aria-busy="aiBusy === 'rewrite' ? 'true' : undefined"
+                        data-testid="esc-composer-ai-rewrite"
+                        @click="rewriteOpen = !rewriteOpen"
+                    >
+                        <span>{{
+                            aiBusy === 'rewrite' ? t('ai_assist.composer.rewriting') : t('ai_assist.composer.rewrite')
+                        }}</span>
+                        <PanelIcon name="chevronDown" class="h-3.5 w-3.5" />
+                    </button>
+                    <PanelMenu
+                        v-model:open="rewriteOpen"
+                        :items="rewriteItems"
+                        :label="t('ai_assist.composer.rewrite')"
+                        direction="up"
+                        width="w-56"
+                        @select="onRewriteMenu"
+                    />
+                </div>
+                <button
+                    v-if="aiUndo"
+                    type="button"
+                    :class="aiButton"
+                    :title="t('ai_assist.composer.undo_title')"
+                    data-testid="esc-composer-ai-undo"
+                    @click="undoAi"
+                >
+                    <PanelIcon name="back" class="h-4 w-4" />
+                    <span>{{ t('ai_assist.composer.undo') }}</span>
+                </button>
+            </template>
 
             <span
                 class="ml-auto mr-2 text-[12px] text-[var(--esc-panel-text-tertiary)]"

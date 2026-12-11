@@ -1,6 +1,6 @@
 import { userEvent, within } from 'storybook/test';
 import Composer from './Composer.vue';
-import { AgentFrame, cannedResponses } from '../../.storybook/agentFixtures.js';
+import { AgentFrame, cannedResponses, mockAgentApi } from '../../.storybook/agentFixtures.js';
 
 export default {
     title: 'Agent/Composer',
@@ -47,3 +47,20 @@ const inUse = async ({ canvasElement }) => {
 export const InUseDark = { render: render('dark'), play: inUse };
 export const InUseLight = { render: render('light'), play: inUse };
 export const InternalNoteInUse = { render: render('light', { mode: 'note' }), play: inUse };
+
+/** AI assist: Suggest reply and the Rewrite menu (answers come from the story mocks). */
+const ai = {
+    aiSuggestUrl: '/support/agent/tickets/ESC-1042/ai/suggest-reply',
+    aiRewriteUrl: '/support/agent/ai/rewrite',
+};
+export const AiAssistDark = { render: render('dark', ai), loaders: [async () => mockAgentApi()] };
+export const AiAssistLight = { render: render('light', ai), loaders: [async () => mockAgentApi()] };
+export const AiAssistRewriteMenu = {
+    render: render('dark', ai),
+    loaders: [async () => mockAgentApi()],
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        await userEvent.type(canvas.getByTestId('esc-composer-input'), 'hi sarah, export is fixed now');
+        await userEvent.click(canvas.getByTestId('esc-composer-ai-rewrite'));
+    },
+};

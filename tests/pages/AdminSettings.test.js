@@ -61,6 +61,7 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: vi.fn(() => ({
         props: { escalated: { prefix: 'support' } },
     })),
+    Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
 }));
 
 vi.stubGlobal(
@@ -332,6 +333,23 @@ describe('Admin/Settings - inbound email notice', () => {
 
     it('shows no notice by default', () => {
         expect(mountSettings().find('[data-testid="inbound-email-notice"]').exists()).toBe(false);
+    });
+});
+
+describe('Admin/Settings - AI assist link', () => {
+    it('links to the AI assist page when the backend registers it', () => {
+        const wrapper = mountSettings();
+        const link = wrapper.get('[data-testid="esc-settings-ai-link"]');
+        expect(link.attributes('href')).toBe('/mocked-route');
+        expect(link.text()).toContain('AI assist');
+    });
+
+    it('shows no link on a backend without AI assist', () => {
+        route.mockImplementationOnce(() => {
+            throw new Error("Ziggy error: route 'escalated.admin.settings.ai' is not in the route list.");
+        });
+        const wrapper = mountSettings();
+        expect(wrapper.find('[data-testid="esc-settings-ai-link"]').exists()).toBe(false);
     });
 });
 

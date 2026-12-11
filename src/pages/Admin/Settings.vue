@@ -2,9 +2,10 @@
 import EscalatedLayout from '../../components/EscalatedLayout.vue';
 import PluginSlot from '../../components/PluginSlot.vue';
 import SchedulerWarning from '../../components/SchedulerWarning.vue';
-import { useForm, usePage } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import { usePluginExtensions } from '../../composables/usePluginExtensions';
+import { useI18n } from '../../composables/useI18n';
 
 const props = defineProps({
     settings: { type: Object, default: () => ({}) },
@@ -161,6 +162,18 @@ const AGENT_REPLY_TOGGLES = [
 ];
 
 const { getPageComponents } = usePluginExtensions();
+const { t } = useI18n();
+
+// AI assist has its own page. Linked only when the backend registers it, so a
+// backend without AI assist shows nothing new here.
+const aiAssistUrl = computed(() => {
+    try {
+        const url = route('escalated.admin.settings.ai');
+        return typeof url === 'string' && url !== '#' ? url : '';
+    } catch {
+        return '';
+    }
+});
 
 function submit() {
     form.transform((data) => Object.fromEntries(Object.entries(data).filter(([key]) => supports(key)))).post(
@@ -172,6 +185,22 @@ function submit() {
 <template>
     <EscalatedLayout title="Settings">
         <SchedulerWarning :scheduler="scheduler" class="mx-auto max-w-2xl" />
+        <Link
+            v-if="aiAssistUrl"
+            :href="aiAssistUrl"
+            class="mx-auto mb-6 flex max-w-2xl items-center justify-between gap-4 rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-4 hover:bg-[var(--esc-panel-surface-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--esc-panel-accent)]"
+            data-testid="esc-settings-ai-link"
+        >
+            <span>
+                <span class="block text-sm font-semibold text-[var(--esc-panel-text)]">{{
+                    t('ai_assist.admin.settings_link')
+                }}</span>
+                <span class="mt-0.5 block text-xs text-[var(--esc-panel-text-muted)]">{{
+                    t('ai_assist.admin.settings_link_description')
+                }}</span>
+            </span>
+            <span aria-hidden="true" class="text-[var(--esc-panel-text-muted)]">&rsaquo;</span>
+        </Link>
         <form class="mx-auto max-w-2xl space-y-6" @submit.prevent="submit">
             <div
                 v-if="form.hasErrors"
