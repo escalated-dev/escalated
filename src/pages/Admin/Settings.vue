@@ -20,6 +20,11 @@ const props = defineProps({
      */
     inbound_email_notice: { type: String, default: null },
     /**
+     * Optional settings pages of their own, linked from this page:
+     * `[{ key, label, description?, url }]`. A backend that sends none gets no list.
+     */
+    setting_pages: { type: Array, default: null },
+    /**
      * Optional server-worded note shown in the "Replies by email" section when
      * agent replies cannot be turned on yet (e.g. no inbound signing secret).
      */
@@ -163,6 +168,11 @@ const AGENT_REPLY_TOGGLES = [
 
 const { getPageComponents } = usePluginExtensions();
 const { t } = useI18n();
+const settingPages = computed(() =>
+    (Array.isArray(props.setting_pages) ? props.setting_pages : []).filter(
+        (item) => item && typeof item.url === 'string' && item.url !== '' && typeof item.label === 'string',
+    ),
+);
 
 // AI assist has its own page. Linked only when the backend registers it, so a
 // backend without AI assist shows nothing new here.
@@ -185,6 +195,24 @@ function submit() {
 <template>
     <EscalatedLayout title="Settings">
         <SchedulerWarning :scheduler="scheduler" class="mx-auto max-w-2xl" />
+        <nav
+            v-if="settingPages.length"
+            :aria-label="t('setting_pages.heading')"
+            data-testid="settings-pages"
+            class="mx-auto mb-6 max-w-2xl rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-6"
+        >
+            <h3 class="mb-3 text-sm font-semibold text-[var(--esc-panel-text)]">{{ t('setting_pages.heading') }}</h3>
+            <ul class="space-y-3">
+                <li v-for="item in settingPages" :key="item.key || item.url">
+                    <Link :href="item.url" class="text-sm font-medium text-[var(--esc-panel-accent)] hover:underline">
+                        {{ item.label }}
+                    </Link>
+                    <p v-if="item.description" class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
+                        {{ item.description }}
+                    </p>
+                </li>
+            </ul>
+        </nav>
         <Link
             v-if="aiAssistUrl"
             :href="aiAssistUrl"

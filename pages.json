@@ -60,6 +60,7 @@
         "Escalated/Admin/Settings/DataRetention",
         "Escalated/Admin/Settings/DatabaseConnection",
         "Escalated/Admin/Settings/EmailSettings",
+        "Escalated/Admin/Settings/Mcp",
         "Escalated/Admin/Settings/PublicTickets",
         "Escalated/Admin/Settings/Sandbox",
         "Escalated/Admin/Settings/SsoSettings",
@@ -82,6 +83,7 @@
         "Escalated/Admin/Workflows/Index",
         "Escalated/Admin/Workflows/Logs",
         "Escalated/Agent/BrowserExtensions",
+        "Escalated/Agent/ConnectAiAssistant",
         "Escalated/Agent/ConnectExtension",
         "Escalated/Agent/Dashboard",
         "Escalated/Agent/TicketIndex",
@@ -573,6 +575,7 @@
                 "departments",
                 "inbound_email_notice",
                 "scheduler",
+                "setting_pages",
                 "settings",
                 "supported_settings",
                 "update_url"
@@ -619,6 +622,17 @@
                 "notifyRequestersByEmail"
             ],
             "required": []
+        },
+        "Escalated/Admin/Settings/Mcp": {
+            "props": [
+                "connect_url",
+                "mcp_url",
+                "settings",
+                "update_url"
+            ],
+            "required": [
+                "update_url"
+            ]
         },
         "Escalated/Admin/Settings/PublicTickets": {
             "props": [
@@ -787,6 +801,20 @@
                 "tokens"
             ],
             "required": []
+        },
+        "Escalated/Agent/ConnectAiAssistant": {
+            "props": [
+                "create_url",
+                "mcp_url",
+                "revoke_url_template",
+                "settings",
+                "tokens"
+            ],
+            "required": [
+                "create_url",
+                "mcp_url",
+                "revoke_url_template"
+            ]
         },
         "Escalated/Agent/ConnectExtension": {
             "props": [

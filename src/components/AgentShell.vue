@@ -62,6 +62,12 @@ const browserExtensionsUrl = computed(() => {
     const url = escalated.value.browser_extensions_url;
     return typeof url === 'string' && url !== '' ? url : null;
 });
+// The agent's "Connect an AI assistant" page, shared only while the backend
+// has MCP turned on.
+const mcpConnectUrl = computed(() => {
+    const url = escalated.value.mcp_connect_url;
+    return typeof url === 'string' && url !== '' ? url : null;
+});
 const showPoweredBy = computed(() => escalated.value.show_powered_by !== false);
 const kbEnabled = computed(() => escalated.value.knowledge_base_enabled !== false);
 const chatEnabled = computed(() => escalated.value.chat_enabled === true);
@@ -96,6 +102,11 @@ const onBrowserExtensions = computed(() => {
     if (!browserExtensionsUrl.value) return false;
     // The backend may share an absolute URL; compare paths.
     const target = browserExtensionsUrl.value.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+/i, '').split(/[?#]/)[0];
+    return path.value === target;
+});
+const onMcpConnect = computed(() => {
+    if (!mcpConnectUrl.value) return false;
+    const target = mcpConnectUrl.value.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+/i, '').split(/[?#]/)[0];
     return path.value === target;
 });
 
@@ -564,6 +575,16 @@ defineExpose({ openPalette: () => (paletteOpen.value = true) });
                 >
                     <PanelIcon name="link" class="h-4 w-4 shrink-0 opacity-80" />
                     {{ t('browser_extensions.title') }}
+                </Link>
+                <Link
+                    v-if="mcpConnectUrl"
+                    :href="mcpConnectUrl"
+                    :class="[navItemClass(onMcpConnect), 'whitespace-nowrap']"
+                    :aria-current="onMcpConnect ? 'page' : undefined"
+                    data-testid="esc-rail-ai-assistants"
+                >
+                    <PanelIcon name="bolt" class="h-4 w-4 shrink-0 opacity-80" />
+                    {{ t('mcp.nav') }}
                 </Link>
                 <Link v-if="isAdmin" :href="`${prefix}/admin/reports`" :class="navItemClass(false)">
                     <PanelIcon name="cog" class="h-4 w-4 shrink-0 opacity-80" />
