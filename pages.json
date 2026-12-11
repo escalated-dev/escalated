@@ -569,6 +569,7 @@
         },
         "Escalated/Admin/Settings": {
             "props": [
+                "agent_replies_notice",
                 "departments",
                 "inbound_email_notice",
                 "scheduler",
@@ -613,7 +614,9 @@
         "Escalated/Admin/Settings/EmailSettings": {
             "props": [
                 "addresses",
-                "defaultReplyAddress"
+                "defaultReplyAddress",
+                "notifyAgentsByEmail",
+                "notifyRequestersByEmail"
             ],
             "required": []
         },

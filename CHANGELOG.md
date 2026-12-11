@@ -19,6 +19,30 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
   `escalated.admin.settings.ai`. Without the new prop and route nothing
   changes. English strings under `ai_assist.*`; other locales fall back to
   English. See `docs/ai-assist.md`.
+- **"Replies by Email" settings on `Escalated/Admin/Settings`.** Controls for
+  agent reply by email (`agent_replies_enabled`,
+  `agent_replies_require_authentication`, `agent_replies_allowed_domains`,
+  `agent_replies_notify_on_rejection`, and `agent_replies_trusted_authserv_ids`,
+  the mail servers whose Authentication-Results header the sender check
+  trusts), for what an emailed reply does to a
+  resolved or closed ticket (`reopen_on_requester_reply`,
+  `reopen_on_agent_reply`: `always`, `resolved_only` or `never`) and for
+  cutting quoted text from customer replies (`strip_quoted_requester_replies`).
+  A backend shows them by listing the keys in `supported_settings`; a backend
+  that sends no `supported_settings` neither shows nor posts them, so the
+  legacy payload is unchanged. An optional `agent_replies_notice` prop shows a
+  server-worded note in the section (for example when no signing secret is
+  set). English only, like the rest of the page.
+- **Ticket email switches on the email settings page.**
+  `Escalated/Admin/Settings/EmailSettings` takes two optional props,
+  `notifyAgentsByEmail` and `notifyRequestersByEmail`. When a backend passes
+  them, the page shows a Notifications section with a switch for each ("Email
+  agents about ticket activity", "Email requesters about ticket activity") and
+  posts them as `notify_agents_by_email` and `notify_requesters_by_email`.
+  A backend that passes neither sees the page exactly as before: no new
+  section and no new fields in the form. The strings are in English under
+  `admin.settings.*`; other locales fall back to English. Used by
+  escalated-nestjs, escalated-adonis, escalated-symfony and escalated-spring.
 
 ### Fixed
 - **Presence no longer lists the agent as viewing their own ticket (#272).**
