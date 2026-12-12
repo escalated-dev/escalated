@@ -66,6 +66,11 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
   escalated-nestjs, escalated-adonis, escalated-symfony and escalated-spring.
 
 ### Fixed
+- **The MCP settings page renders on backends without an `escalated.admin.settings`
+  route.** Its back link called `route('escalated.admin.settings')` directly, and a
+  Ziggy-style helper throws on an unknown name, so the page failed to render where
+  the settings page has another route name. It now falls back to
+  `/{prefix}/admin/settings`.
 - **Presence no longer lists the agent as viewing their own ticket (#272).**
   An Echo presence channel's members include the current user, so with
   broadcasting on, `PresenceIndicator` always showed the agent in "Also
