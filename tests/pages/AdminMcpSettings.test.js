@@ -33,7 +33,7 @@ const mountPage = (props = {}) =>
         },
         global: {
             stubs: { EscalatedLayout: { template: '<div><slot /></div>' } },
-            mocks: { route: () => '/support/admin/settings' },
+            mocks: { route: (name) => (name === 'escalated.admin.settings' ? '/named/admin/settings' : '#') },
         },
     });
 
@@ -72,6 +72,29 @@ describe('Admin/Settings/Mcp', () => {
         expect(form.mcp_allow_customer_replies).toBe(true);
         expect(form.mcp_allow_ticket_updates).toBe(true);
         expect(form.post).toHaveBeenCalledWith('/support/admin/settings/mcp', { preserveScroll: true });
+    });
+
+    it('links back to the settings page even when the host has no escalated.admin.settings route', () => {
+        const wrapper = mount(McpSettings, {
+            props: {
+                settings: { mcp_enabled: false, mcp_allow_customer_replies: false, mcp_allow_ticket_updates: true },
+                mcp_url: 'https://help.example.com/support/api/v1/mcp',
+                update_url: '/support/admin/settings/mcp',
+            },
+            global: {
+                stubs: { EscalatedLayout: { template: '<div><slot /></div>' } },
+                mocks: {
+                    route: () => {
+                        throw new Error("Ziggy error: route 'escalated.admin.settings' is not in the route list.");
+                    },
+                },
+            },
+        });
+        expect(wrapper.get('[data-testid="mcp-admin-back"]').attributes('href')).toBe('/support/admin/settings');
+    });
+
+    it('uses the named settings route when the host has it', () => {
+        expect(mountPage().get('[data-testid="mcp-admin-back"]').attributes('href')).toBe('/named/admin/settings');
     });
 
     it('defaults to off, except ticket updates, when the backend sends no settings', () => {

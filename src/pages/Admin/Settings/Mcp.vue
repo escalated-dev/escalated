@@ -1,6 +1,7 @@
 <script setup>
 import EscalatedLayout from '../../../components/EscalatedLayout.vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, getCurrentInstance } from 'vue';
 import { useI18n } from '../../../composables/useI18n';
 
 const props = defineProps({
@@ -28,6 +29,25 @@ const toggles = [
     { key: 'mcp_allow_ticket_updates', label: 'mcp.admin.allow_updates', help: 'mcp.admin.allow_updates_help' },
 ];
 
+// Not every backend names its settings page escalated.admin.settings, and a
+// Ziggy-style route() throws on an unknown name, which would stop the page
+// rendering. Fall back to the documented path.
+const instance = getCurrentInstance();
+const page = usePage();
+function settingsUrl() {
+    const helper = instance?.proxy?.route ?? (typeof window !== 'undefined' ? window.route : undefined);
+    try {
+        const url = typeof helper === 'function' ? helper('escalated.admin.settings') : '';
+        if (typeof url === 'string' && url && url !== '#') return url;
+    } catch {
+        // not registered: fall through
+    }
+    const prefix = page?.props?.escalated?.prefix || 'support';
+    return `${prefix.startsWith('/') ? prefix : `/${prefix}`}/admin/settings`;
+}
+// Evaluated at render, once the app's global route() helper is in place.
+const backUrl = computed(settingsUrl);
+
 function submit() {
     form.post(props.update_url, { preserveScroll: true });
 }
@@ -38,7 +58,8 @@ function submit() {
         <div class="mx-auto max-w-2xl">
             <div class="mb-6">
                 <Link
-                    :href="route('escalated.admin.settings')"
+                    :href="backUrl"
+                    data-testid="mcp-admin-back"
                     class="text-sm text-[var(--esc-panel-text-muted)] hover:text-[var(--esc-panel-text-secondary)]"
                 >
                     &larr; {{ t('mcp.admin.back') }}
