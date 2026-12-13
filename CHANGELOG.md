@@ -4,6 +4,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+## [0.12.14] - 2026-12-12
+
 ### Added
 - **Connect an AI assistant page for agents.** `Escalated/Agent/ConnectAiAssistant`
   lets an agent name a connection and create an MCP token, shows the token once
