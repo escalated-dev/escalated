@@ -128,11 +128,85 @@ function laravelSteps(ctx) {
     return steps;
 }
 
+function symfonySteps(ctx) {
+    const composer = json(ctx.dir, 'composer.json');
+    const steps = [];
+    const repo = 'https://github.com/escalated-dev/escalated-symfony.git';
+    const key = 'escalated-dev/escalated-symfony';
+    if (!composer.require?.[key]) {
+        const sources = composer.repositories ?? {};
+        if (!Object.values(sources).some(source => source?.url === repo)) {
+            if (Object.hasOwn(sources, 'escalated-symfony')) {
+                throw new Error('Check the existing escalated-symfony Composer repository before continuing.');
+            }
+            steps.push(command('composer', 'config', 'repositories.escalated-symfony', 'vcs', repo));
+        }
+        steps.push(command('composer', 'require', key + ':0.3.15'));
+    }
+    return [...steps, frontend(ctx),
+        manual('Register Escalated\\Symfony\\EscalatedBundle in config/bundles.php and configure config/packages/escalated.yaml.'),
+        manual('Import @EscalatedBundle/config/routes.yaml from config/routes/escalated.yaml. Check Doctrine migration paths and the target database.'),
+        command('php', 'bin/console', 'doctrine:migrations:migrate'),
+        command('php', 'bin/console', 'escalated:doctor')];
+}
+
+function railsSteps(ctx) {
+    const gemfile = read(ctx.dir, 'Gemfile');
+    const installed = /^\s*gem\s*(?:\(\s*)?['"]escalated['"]/m.test(gemfile);
+    const steps = [];
+    if (!/^\s*gem\s*(?:\(\s*)?['"]escalated-locale['"]/m.test(gemfile)) {
+        steps.push(manual("In Gemfile add gem 'escalated-locale', git: 'https://github.com/escalated-dev/escalated-locale.git', glob: 'packages/rubygems/escalated-locale.gemspec', ref: '613c3dfac6b5c9671492659397c7086d81eaeb17'"));
+    }
+    if (!installed) steps.push(manual("In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.17'"));
+    steps.push(command('bundle', 'install'), frontend(ctx));
+    if (!existsSync(join(ctx.dir, 'config/initializers/escalated.rb'))) {
+        steps.push(command('bundle', 'exec', 'rails', 'generate', 'escalated:install'));
+    }
+    return [...steps, manual('Review the engine mount, user roles, pending migrations and database.'),
+        command('bundle', 'exec', 'rails', 'db:migrate'), command('bundle', 'exec', 'rails', 'escalated:doctor')];
+}
+
+function djangoSteps(ctx) {
+    const python = process.platform === 'win32' ? 'python' : 'python3';
+    return [
+        manual('Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.4 in project dependencies.'),
+        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.4'), frontend(ctx),
+        manual('Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.'),
+        ctx.files.has('manage.py') ? command(python, 'manage.py', 'migrate', 'escalated')
+            : manual('Run python manage.py migrate escalated from the directory containing manage.py.'),
+    ];
+}
+
+function wordpressSteps(ctx) {
+    const url = 'https://github.com/escalated-dev/escalated-wordpress/releases/download/v1.6.16/escalated.zip';
+    const steps = existsSync(join(ctx.dir, 'wp-content/plugins/escalated'))
+        ? [manual('Review the existing Escalated plugin version and activation status.')]
+        : [manual('Back up the site. Without WP-CLI, upload the following ZIP in Plugins and activate it manually.'),
+            command('wp', 'plugin', 'install', url), command('wp', 'plugin', 'activate', 'escalated')];
+    return [...steps, manual('Finish the Escalated setup wizard and schedule WP-Cron every minute.')];
+}
+
 export function plan(dir, framework) {
     const files = filesIn(dir);
     const pkg = files.has('package.json') ? json(dir, 'package.json') : {};
     const ctx = { dir, files, pm: manager(files, pkg), deps: { ...pkg.dependencies, ...pkg.devDependencies } };
     if (framework === 'laravel') return laravelSteps(ctx);
+    if (framework === 'symfony') return symfonySteps(ctx);
+    if (framework === 'django') return djangoSteps(ctx);
+    if (framework === 'wordpress') return wordpressSteps(ctx);
+    if (framework === 'rails') return railsSteps(ctx);
+    if (framework === 'go') return [
+        manual('Check Go 1.26.9+ and the host database driver.'),
+        command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.17'), frontend(ctx),
+        manual('Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.'),
+    ];
+    if (framework === 'phoenix') return [
+        manual('Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.1"}'),
+        command('mix', 'deps.get'), frontend(ctx),
+        manual('Configure the support repo. Substitute its name in mix ecto.migrate -r MyApp.SupportRepo --migrations-path deps/escalated/priv/repo/migrations'),
+        manual('Use Escalated.Router with your authenticated pipelines and supervise Escalated.Scheduler after the repo.'),
+        command('mix', 'escalated.doctor'),
+    ];
     throw new Error('No install plan for this framework.');
 }
 

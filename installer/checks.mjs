@@ -104,3 +104,38 @@ test('does not run the npm-only Laravel setup in a pnpm project', (t) => {
     assert.match(stdout, /pnpm add @escalated-dev\/escalated@0.12.14/);
     assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
 });
+
+
+import { apply, plan } from './escalated.mjs';
+
+test('asks before each action and stops on refusal or failure', async () => {
+    const steps = [{ argv: ['first'] }, { manual: true }, { argv: ['last'] }];
+    const ran = [];
+    const answers = [true, false];
+    assert.equal(await apply(steps, '.', () => answers.shift(), ([cmd]) => ran.push(cmd)), false);
+    assert.deepEqual(ran, ['first']);
+    await assert.rejects(apply(steps, '.', () => true, ([cmd]) => { throw Error(cmd); }), /first/);
+});
+
+const guides = {
+    django: ['escalated-django==0.8.4', 'INSTALLED_APPS', 'manage.py migrate escalated'],
+    go: ['escalated-go@v0.2.17', 'migrations.Migrate'],
+    rails: ['escalated-locale.gemspec', 'v0.7.17', 'bundle install', 'rails generate escalated:install', 'rails db:migrate'],
+    symfony: ['escalated-symfony.git', 'escalated-symfony:0.3.15', 'config/routes/escalated.yaml', 'doctrine:migrations:migrate'],
+    phoenix: ['v0.3.1', 'mix deps.get', 'mix ecto.migrate'],
+    wordpress: ['v1.6.16/escalated.zip', 'wp plugin activate escalated'],
+};
+
+for (const [key, phrases] of Object.entries(guides)) {
+    test(key + ' shows the release and setup in order', (t) => {
+        const [, file, contents] = examples.find(([name]) => name === key);
+        const { stdout, status } = cli(project(t, { [file]: contents }), '--dry-run');
+        assert.equal(status, 0);
+        let index = -1;
+        for (const phrase of phrases) {
+            assert.ok(stdout.indexOf(phrase) > index, phrase);
+            index = stdout.indexOf(phrase);
+        }
+        assert.equal(stdout.includes('@escalated-dev/escalated'), key !== 'wordpress');
+    });
+}
