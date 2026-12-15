@@ -7,6 +7,7 @@ import {
     mkdtempSync,
     readdirSync,
     readFileSync,
+    realpathSync,
     rmSync,
     statSync,
 } from 'node:fs';
@@ -152,7 +153,12 @@ function laravelSteps(ctx) {
         );
     }
     steps.push(
-        manual('Verify escalated-admin and escalated-agent gates, the scheduler, Vue page registration and /support.'),
+        manual(
+            'Define escalated-admin and escalated-agent gates. Enable ESCALATED_SCHEDULE_AUTO_REGISTER=true and run php artisan schedule:run every minute.',
+        ),
+        manual(
+            'Register the Vue 3 Inertia page resolver, include the Escalated sources in Tailwind, build assets and verify /support as a customer and as staff.',
+        ),
     );
     return steps;
 }
@@ -241,7 +247,10 @@ function wordpressSteps(ctx) {
               command('wp', 'plugin', 'install', url),
               command('wp', 'plugin', 'activate', 'escalated'),
           ];
-    return [...steps, manual('Finish the Escalated setup wizard and schedule WP-Cron every minute.')];
+    return [
+        ...steps,
+        manual('Configure departments and SLA policies in wp-admin under Escalated and schedule WP-Cron every minute.'),
+    ];
 }
 
 const releases = {
@@ -252,6 +261,17 @@ const releases = {
 };
 
 const packages = 'escalated-packages';
+const requirements = {
+    laravel: 'Laravel 11.39+, 12 or 13, Composer and PHP 8.2+ (8.3+ for Laravel 13)',
+    symfony:
+        'Symfony 6.4 or 7.x, PHP 8.2+, Composer and Doctrine Migrations. For the UI configure an Inertia bundle such as rompetomp/inertia-bundle',
+    nestjs: 'Node.js 22+, npm, Git, NestJS 11 and TypeORM 0.3',
+    adonis: 'Node.js 24+, npm and Git',
+    rails: 'Ruby 3.2+, Rails 8+, Bundler and Git',
+    dotnet: '.NET SDK 8+, Git and EF Core tools',
+    spring: 'Java 17+, Spring Boot 4.2 and Git',
+    wordpress: 'WP-CLI for automatic installation',
+};
 
 function buildStep(key, commands, artifact) {
     const [version, commit] = releases[key];
@@ -373,6 +393,7 @@ function springSteps(ctx) {
 export function plan(dir, framework) {
     const files = filesIn(dir);
     const pkg = files.has('package.json') ? json(dir, 'package.json') : {};
+    if (framework === 'wordpress') return wordpressSteps({ dir });
     const ctx = { dir, files, pm: manager(files, pkg), deps: { ...pkg.dependencies, ...pkg.devDependencies } };
     if (framework === 'nestjs' || framework === 'adonis') return nodeSteps(ctx, framework);
     if (framework === 'dotnet') return dotnetSteps(ctx);
@@ -380,7 +401,6 @@ export function plan(dir, framework) {
     if (framework === 'laravel') return laravelSteps(ctx);
     if (framework === 'symfony') return symfonySteps(ctx);
     if (framework === 'django') return djangoSteps(ctx);
-    if (framework === 'wordpress') return wordpressSteps(ctx);
     if (framework === 'rails') return railsSteps(ctx);
     if (framework === 'go')
         return [
@@ -464,6 +484,7 @@ async function main() {
     if (!matches.includes(key)) throw new Error('Choose a detected app with --framework: ' + matches.join(', '));
     const steps = plan(dir, key);
     console.log('\n' + names[key] + '  ·  ' + JSON.stringify(dir));
+    if (requirements[key]) console.log('Requires ' + requirements[key] + '.');
     if (key !== 'wordpress') console.log('Shared UI requires ' + ui + ' ' + uiVersion + ' or later.');
     console.log('Guide: https://github.com/escalated-dev/escalated-' + key + '#readme\n');
     steps.forEach((step, i) => {
@@ -481,7 +502,11 @@ async function main() {
     );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+    process.argv[1] &&
+    existsSync(process.argv[1]) &&
+    import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
+) {
     main().catch((error) => {
         console.error('Escalated: ' + error.message);
         process.exitCode = 1;

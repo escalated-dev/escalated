@@ -7,7 +7,7 @@
     }
 
     $url = 'https://raw.githubusercontent.com/escalated-dev/escalated/main/installer/escalated.mjs'
-    $expected = '43872346d6b8d46a39fb2386201db0c221be474f641ed56927f5ce3b738ceae1'
+    $expected = '9178864d8a3e17c7b3f35e1055c3fab11ad6fce4417a598d30c190fec5d9fb72'
     $file = Join-Path ([IO.Path]::GetTempPath()) ("escalated-" + [guid]::NewGuid() + ".mjs")
     try {
         Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile $file

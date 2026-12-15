@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { symlinkSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -283,3 +284,33 @@ for (const ext of ['ps1', 'sh']) {
         assert.doesNotMatch(corrupt.stdout, /Laravel/);
     });
 }
+
+test('follows a symlinked launcher path such as a macOS temporary folder', (t) => {
+    const dir = project(t, laravel);
+    const alias = join(dir, 'tools');
+    symlinkSync(dirname(entry), alias, 'junction');
+    const result = spawnSync(process.execPath, [join(alias, 'escalated.mjs'), '--dry-run'], {
+        cwd: dir,
+        encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /composer require/);
+});
+
+test('explains how to finish the Laravel UI and scheduling in both installation paths', (t) => {
+    for (const files of [laravel, { ...laravel, 'yarn.lock': '' }]) {
+        const { stdout } = cli(project(t, files));
+        assert.match(stdout, /Inertia/);
+        assert.match(stdout, /schedule:run/);
+    }
+});
+
+test('checks the package-manager declaration without passing project values to a shell', (t) => {
+    const dir = project(t, { ...laravel, 'package.json': '{"packageManager":"yarn;echo@1"}' });
+    assert.match(cli(dir).stderr, /unsupported packageManager/);
+});
+
+test('shows an Adonis runtime requirement before building', (t) => {
+    const dir = project(t, { 'package.json': '{"dependencies":{"@adonisjs/core":"*"}}' });
+    assert.match(cli(dir).stdout, /Node.js 24/);
+});
