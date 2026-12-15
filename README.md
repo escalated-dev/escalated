@@ -160,7 +160,21 @@
 
 ## Quick start
 
-This package is the shared Vue 3 + Inertia frontend. You don't install it on its own: add the package for your backend and it brings this UI with it.
+Run the installer from the root of an **existing application** with Node.js 22 or later. It detects the backend, previews the plan and asks before each command or local build. Review the steps in a trusted project and back up the app and database before proceeding.
+
+**macOS and Linux**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/escalated-dev/escalated/main/install.sh | sh
+```
+
+**Windows PowerShell**
+
+```powershell
+& ([scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/escalated-dev/escalated/main/install.ps1)))
+```
+
+See the [installer guide](installer/README.md) for preview commands, prerequisites and GitHub builds. For manual installation, choose a backend below. The web adapters use the shared Vue 3 and Inertia UI. WordPress ships its own screens.
 
 <table>
   <tr>

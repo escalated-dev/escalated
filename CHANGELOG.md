@@ -4,6 +4,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Added
+
+- Guide installation in existing applications with shell and PowerShell launchers, a preview and framework-specific prompts for eleven backends.
+
 ## [0.12.14] - 2026-12-12
 
 ### Added
