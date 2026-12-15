@@ -314,3 +314,8 @@ test('shows an Adonis runtime requirement before building', (t) => {
     const dir = project(t, { 'package.json': '{"dependencies":{"@adonisjs/core":"*"}}' });
     assert.match(cli(dir).stdout, /Node.js 24/);
 });
+
+test('keeps POM tokens separate across XML comments', (t) => {
+    const dir = project(t, { 'pom.xml': '<name>spring-boot-<!-- Example -->starter</name>' });
+    assert.deepEqual(detect(dir), []);
+});

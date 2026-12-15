@@ -6,7 +6,7 @@ install_escalated() (
     node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)' ||
         { echo 'Escalated requires Node.js 22+.' >&2; exit 1; }
     url='https://raw.githubusercontent.com/escalated-dev/escalated/main/installer/escalated.mjs'
-    expected='9178864d8a3e17c7b3f35e1055c3fab11ad6fce4417a598d30c190fec5d9fb72'
+    expected='d223552458fc0212454f7ecefe48075b490f2297e508d1e5d5f16f25b7d61044'
     dir=$(mktemp -d)
     file="$dir/escalated.mjs"
     trap 'rm -f "$file"; rmdir "$dir"' EXIT

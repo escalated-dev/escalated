@@ -7,11 +7,18 @@
     }
 
     $url = 'https://raw.githubusercontent.com/escalated-dev/escalated/main/installer/escalated.mjs'
-    $expected = '9178864d8a3e17c7b3f35e1055c3fab11ad6fce4417a598d30c190fec5d9fb72'
+    $expected = 'd223552458fc0212454f7ecefe48075b490f2297e508d1e5d5f16f25b7d61044'
     $file = Join-Path ([IO.Path]::GetTempPath()) ("escalated-" + [guid]::NewGuid() + ".mjs")
     try {
         Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile $file
-        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            $hash = $sha.ComputeHash([IO.File]::ReadAllBytes($file))
+        }
+        finally {
+            $sha.Dispose()
+        }
+        if ([BitConverter]::ToString($hash).Replace('-', '') -ne $expected) {
             throw 'Escalated installer checksum mismatch. Download the launcher again.'
         }
         & $node $file @args

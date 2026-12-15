@@ -61,7 +61,11 @@ export function detect(dir) {
         go: files.has('go.mod'),
         dotnet: [...files].some((name) => /\.csproj$/i.test(name)),
         spring: /\borg\.springframework\.boot\b|spring-boot-starter/.test(
-            text('pom.xml').replace(/<!--[\s\S]*?-->/g, '') + '\n' + gradle.replace(/\/\/.*/g, ''),
+            text('pom.xml')
+                .split(/<!--[\s\S]*?-->/)
+                .join(' ') +
+                '\n' +
+                gradle.replace(/\/\/.*/g, ''),
         ),
         wordpress: files.has('wp-config.php'),
     };
