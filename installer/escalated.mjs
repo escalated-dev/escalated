@@ -1,6 +1,22 @@
+import {
+    constants,
+    copyFileSync,
+    existsSync,
+    lstatSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline/promises';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 // One portable entry point. Detection and previews must never evaluate host code.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 
 function filesIn(dir) {
     const names = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile());
@@ -51,31 +67,37 @@ export function detect(dir) {
     return Object.keys(matches).filter((name) => matches[name]);
 }
 
-
-import { existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { createInterface } from 'node:readline/promises';
-import { pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
-
 const ui = '@escalated-dev/escalated';
 const uiVersion = '0.12.14';
 const names = {
-    laravel: 'Laravel', symfony: 'Symfony', django: 'Django', go: 'Go', dotnet: '.NET', wordpress: 'WordPress',
-    spring: 'Spring Boot', rails: 'Rails', phoenix: 'Phoenix', nestjs: 'NestJS', adonis: 'AdonisJS',
+    laravel: 'Laravel',
+    symfony: 'Symfony',
+    django: 'Django',
+    go: 'Go',
+    dotnet: '.NET',
+    wordpress: 'WordPress',
+    spring: 'Spring Boot',
+    rails: 'Rails',
+    phoenix: 'Phoenix',
+    nestjs: 'NestJS',
+    adonis: 'AdonisJS',
 };
 
 function logo() {
     const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
-    const paint = (n, s) => color ? '\x1b[38;5;' + n + 'm' + s + '\x1b[0m' : s;
+    const paint = (n, s) => (color ? '\x1b[38;5;' + n + 'm' + s + '\x1b[0m' : s);
     const top = '   ' + paint(214, '/\\');
-    const base = '  ' + paint(42, '/  ') + paint(99, ' \\');
+    const base = '  ' + paint(42, '/ ') + paint(99, ' \\');
     return [top, base, top + '     Escalated', base + '    Project installer'].join('\n');
 }
 
 function manager(files, pkg) {
-    const signatures = { npm: ['package-lock.json', 'npm-shrinkwrap.json'], pnpm: ['pnpm-lock.yaml'],
-        yarn: ['yarn.lock'], bun: ['bun.lock', 'bun.lockb'] };
+    const signatures = {
+        npm: ['package-lock.json', 'npm-shrinkwrap.json'],
+        pnpm: ['pnpm-lock.yaml'],
+        yarn: ['yarn.lock'],
+        bun: ['bun.lock', 'bun.lockb'],
+    };
     const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
     const declared = pkg.packageManager?.split('@')[0];
     if (declared && !found.includes(declared)) found.push(declared);
@@ -118,13 +140,20 @@ function laravelSteps(ctx) {
         });
     } else {
         // Artisan runs npm unconditionally. Preserve the host package manager and existing UI constraint.
-        steps.push(frontend(ctx), command('php', 'artisan', 'escalated:install', '--config'),
+        steps.push(
+            frontend(ctx),
+            command('php', 'artisan', 'escalated:install', '--config'),
             command('php', 'artisan', 'escalated:install', '--migrations'),
             manual('Review pending migrations and confirm the target database.'),
             command('php', 'artisan', 'migrate'),
-            manual('Seed permissions using Escalated\\Laravel\\Database\\Seeders\\PermissionSeeder. Configure Ticketable and HasTickets on the User model.'));
+            manual(
+                'Seed permissions using Escalated\\Laravel\\Database\\Seeders\\PermissionSeeder. Configure Ticketable and HasTickets on the User model.',
+            ),
+        );
     }
-    steps.push(manual('Verify escalated-admin and escalated-agent gates, the scheduler, Vue page registration and /support.'));
+    steps.push(
+        manual('Verify escalated-admin and escalated-agent gates, the scheduler, Vue page registration and /support.'),
+    );
     return steps;
 }
 
@@ -135,7 +164,7 @@ function symfonySteps(ctx) {
     const key = 'escalated-dev/escalated-symfony';
     if (!composer.require?.[key]) {
         const sources = composer.repositories ?? {};
-        if (!Object.values(sources).some(source => source?.url === repo)) {
+        if (!Object.values(sources).some((source) => source?.url === repo)) {
             if (Object.hasOwn(sources, 'escalated-symfony')) {
                 throw new Error('Check the existing escalated-symfony Composer repository before continuing.');
             }
@@ -143,11 +172,18 @@ function symfonySteps(ctx) {
         }
         steps.push(command('composer', 'require', key + ':0.3.15'));
     }
-    return [...steps, frontend(ctx),
-        manual('Register Escalated\\Symfony\\EscalatedBundle in config/bundles.php and configure config/packages/escalated.yaml.'),
-        manual('Import @EscalatedBundle/config/routes.yaml from config/routes/escalated.yaml. Check Doctrine migration paths and the target database.'),
+    return [
+        ...steps,
+        frontend(ctx),
+        manual(
+            'Register Escalated\\Symfony\\EscalatedBundle in config/bundles.php and configure config/packages/escalated.yaml.',
+        ),
+        manual(
+            'Import @EscalatedBundle/config/routes.yaml from config/routes/escalated.yaml. Check Doctrine migration paths and the target database.',
+        ),
         command('php', 'bin/console', 'doctrine:migrations:migrate'),
-        command('php', 'bin/console', 'escalated:doctor')];
+        command('php', 'bin/console', 'escalated:doctor'),
+    ];
 }
 
 function railsSteps(ctx) {
@@ -155,24 +191,43 @@ function railsSteps(ctx) {
     const installed = /^\s*gem\s*(?:\(\s*)?['"]escalated['"]/m.test(gemfile);
     const steps = [];
     if (!/^\s*gem\s*(?:\(\s*)?['"]escalated-locale['"]/m.test(gemfile)) {
-        steps.push(manual("In Gemfile add gem 'escalated-locale', git: 'https://github.com/escalated-dev/escalated-locale.git', glob: 'packages/rubygems/escalated-locale.gemspec', ref: '613c3dfac6b5c9671492659397c7086d81eaeb17'"));
+        steps.push(
+            manual(
+                "In Gemfile add gem 'escalated-locale', git: 'https://github.com/escalated-dev/escalated-locale.git', glob: 'packages/rubygems/escalated-locale.gemspec', ref: '613c3dfac6b5c9671492659397c7086d81eaeb17'",
+            ),
+        );
     }
-    if (!installed) steps.push(manual("In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.17'"));
+    if (!installed)
+        steps.push(
+            manual(
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.17'",
+            ),
+        );
     steps.push(command('bundle', 'install'), frontend(ctx));
     if (!existsSync(join(ctx.dir, 'config/initializers/escalated.rb'))) {
         steps.push(command('bundle', 'exec', 'rails', 'generate', 'escalated:install'));
     }
-    return [...steps, manual('Review the engine mount, user roles, pending migrations and database.'),
-        command('bundle', 'exec', 'rails', 'db:migrate'), command('bundle', 'exec', 'rails', 'escalated:doctor')];
+    return [
+        ...steps,
+        manual('Review the engine mount, user roles, pending migrations and database.'),
+        command('bundle', 'exec', 'rails', 'db:migrate'),
+        command('bundle', 'exec', 'rails', 'escalated:doctor'),
+    ];
 }
 
 function djangoSteps(ctx) {
     const python = process.platform === 'win32' ? 'python' : 'python3';
     return [
-        manual('Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.4 in project dependencies.'),
-        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.4'), frontend(ctx),
-        manual('Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.'),
-        ctx.files.has('manage.py') ? command(python, 'manage.py', 'migrate', 'escalated')
+        manual(
+            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.4 in project dependencies.',
+        ),
+        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.4'),
+        frontend(ctx),
+        manual(
+            'Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.',
+        ),
+        ctx.files.has('manage.py')
+            ? command(python, 'manage.py', 'migrate', 'escalated')
             : manual('Run python manage.py migrate escalated from the directory containing manage.py.'),
     ];
 }
@@ -181,44 +236,192 @@ function wordpressSteps(ctx) {
     const url = 'https://github.com/escalated-dev/escalated-wordpress/releases/download/v1.6.16/escalated.zip';
     const steps = existsSync(join(ctx.dir, 'wp-content/plugins/escalated'))
         ? [manual('Review the existing Escalated plugin version and activation status.')]
-        : [manual('Back up the site. Without WP-CLI, upload the following ZIP in Plugins and activate it manually.'),
-            command('wp', 'plugin', 'install', url), command('wp', 'plugin', 'activate', 'escalated')];
+        : [
+              manual('Back up the site. Without WP-CLI, upload the following ZIP in Plugins and activate it manually.'),
+              command('wp', 'plugin', 'install', url),
+              command('wp', 'plugin', 'activate', 'escalated'),
+          ];
     return [...steps, manual('Finish the Escalated setup wizard and schedule WP-Cron every minute.')];
+}
+
+const releases = {
+    nestjs: ['1.2.18', '33024ce00bb497b2d6c074537edf280bf282463b'],
+    adonis: ['0.7.16', '37f34705293205419747c33f84ee76a9cf978c4a'],
+    dotnet: ['0.2.17', '56e50c889b6843e1b13ceb7a8f009972c950837a'],
+    spring: ['0.2.16', 'bacb56119b3d710c4ee61bcd3952aed4a39051cf'],
+};
+
+const packages = 'escalated-packages';
+
+function buildStep(key, commands, artifact) {
+    const [version, commit] = releases[key];
+    const url = 'https://github.com/escalated-dev/escalated-' + key + '.git';
+    const clone = ['git', 'clone', '--depth', '1', '--branch', 'v' + version, url, '.'];
+    const output = artifact && './' + packages + '/' + basename(artifact);
+    const label =
+        'Build in a temporary directory:\n   ' +
+        clone.join(' ') +
+        '\n   Verify commit ' +
+        commit +
+        commands.map((argv) => '\n   ' + argv.join(' ')).join('') +
+        (output
+            ? '\n   Save ' + output + ' for local installs. Keep it with the project.'
+            : '\n   This writes to your local Maven cache.');
+    return { label, build: { clone, commit, commands, artifact, output } };
+}
+
+async function buildPackage({ clone, commit, commands, artifact, output }, dir, run) {
+    if (output) {
+        const folder = join(dir, packages);
+        if (existsSync(folder) && !lstatSync(folder).isDirectory())
+            throw new Error('Expected a local directory at ' + packages);
+        if (existsSync(join(dir, output)))
+            throw new Error('Refusing to overwrite ' + output + '. Review the existing package.');
+    }
+    const temp = mkdtempSync(join(tmpdir(), 'escalated-build-'));
+    try {
+        await run(clone, temp);
+        const actual = await run(['git', 'rev-parse', 'HEAD'], temp, true);
+        if (actual !== commit) throw new Error('Unexpected release commit. Stopping before build.');
+        for (const argv of commands) await run(argv, temp);
+        if (output) {
+            mkdirSync(join(dir, packages), { recursive: true });
+            copyFileSync(join(temp, artifact), join(dir, output), constants.COPYFILE_EXCL);
+        }
+    } finally {
+        rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+    }
+}
+
+function nodeSteps(ctx, key) {
+    const backend = ui + '-' + key;
+    const steps = [];
+    if (!ctx.deps[backend]) {
+        const file = 'escalated-dev-escalated-' + key + '-' + releases[key][0] + '.tgz';
+        const build = buildStep(
+            key,
+            [
+                ['npm', 'ci'],
+                ['npm', 'run', 'build'],
+                ['npm', 'pack', '--silent'],
+            ],
+            file,
+        );
+        steps.push(build, command(ctx.pm, ctx.pm === 'npm' ? 'install' : 'add', build.build.output));
+    }
+    steps.push(frontend(ctx));
+    if (key === 'nestjs')
+        return [
+            ...steps,
+            manual(
+                'Register EscalatedModule.forRoot() with adminGuard, agentGuard and customerGuard. Review TypeORM migrations, scheduling and ui.enabled.',
+            ),
+        ];
+    return [
+        ...steps,
+        command('node', 'ace', 'configure', backend),
+        manual('Review the generated config, authorization callbacks, scheduler and database.'),
+        command('node', 'ace', 'migration:run'),
+        command('node', 'ace', 'escalated:doctor'),
+    ];
+}
+
+function dotnetSteps(ctx) {
+    const projects = [...ctx.files].filter((name) => /\.csproj$/i.test(name));
+    if (projects.length !== 1) throw new Error('Run from a directory with a single .csproj.');
+    const steps = [];
+    const [version] = releases.dotnet;
+    if (!/PackageReference\s+Include\s*=\s*["']Escalated["']/i.test(read(ctx.dir, projects[0]))) {
+        steps.push(
+            buildStep(
+                'dotnet',
+                [['dotnet', 'pack', 'src/Escalated/Escalated.csproj', '-c', 'Release', '-o', 'packages']],
+                'packages/Escalated.' + version + '.nupkg',
+            ),
+            manual(
+                'Add ./escalated-packages to packageSources in the project NuGet.Config. Keep nuget.org for dependencies.',
+            ),
+            command('dotnet', 'add', 'package', 'Escalated', '--version', version),
+        );
+    }
+    return [
+        ...steps,
+        frontend(ctx),
+        manual(
+            'Register AddEscalated and MapEscalated in Program.cs. Review authorization, database provider and connection string.',
+        ),
+        command('dotnet', 'ef', 'database', 'update', '--context', 'EscalatedDbContext'),
+    ];
+}
+
+function springSteps(ctx) {
+    const coordinate = 'dev.escalated:escalated-spring:' + releases.spring[0];
+    return [
+        buildStep('spring', [[process.platform === 'win32' ? 'gradlew.bat' : './gradlew', 'publishToMavenLocal']]),
+        manual(
+            ctx.files.has('pom.xml')
+                ? 'Add the Maven dependency ' + coordinate + ' in pom.xml.'
+                : 'Add mavenLocal() to repositories and implementation("' + coordinate + '") to dependencies.',
+        ),
+        frontend(ctx),
+        manual(
+            'Configure authentication, review the database and enable escalated.enabled and escalated.ui.enabled before startup.',
+        ),
+    ];
 }
 
 export function plan(dir, framework) {
     const files = filesIn(dir);
     const pkg = files.has('package.json') ? json(dir, 'package.json') : {};
     const ctx = { dir, files, pm: manager(files, pkg), deps: { ...pkg.dependencies, ...pkg.devDependencies } };
+    if (framework === 'nestjs' || framework === 'adonis') return nodeSteps(ctx, framework);
+    if (framework === 'dotnet') return dotnetSteps(ctx);
+    if (framework === 'spring') return springSteps(ctx);
     if (framework === 'laravel') return laravelSteps(ctx);
     if (framework === 'symfony') return symfonySteps(ctx);
     if (framework === 'django') return djangoSteps(ctx);
     if (framework === 'wordpress') return wordpressSteps(ctx);
     if (framework === 'rails') return railsSteps(ctx);
-    if (framework === 'go') return [
-        manual('Check Go 1.26.9+ and the host database driver.'),
-        command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.17'), frontend(ctx),
-        manual('Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.'),
-    ];
-    if (framework === 'phoenix') return [
-        manual('Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.1"}'),
-        command('mix', 'deps.get'), frontend(ctx),
-        manual('Configure the support repo. Substitute its name in mix ecto.migrate -r MyApp.SupportRepo --migrations-path deps/escalated/priv/repo/migrations'),
-        manual('Use Escalated.Router with your authenticated pipelines and supervise Escalated.Scheduler after the repo.'),
-        command('mix', 'escalated.doctor'),
-    ];
+    if (framework === 'go')
+        return [
+            manual('Check Go 1.26.9+ and the host database driver.'),
+            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.17'),
+            frontend(ctx),
+            manual(
+                'Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.',
+            ),
+        ];
+    if (framework === 'phoenix')
+        return [
+            manual(
+                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.1"}',
+            ),
+            command('mix', 'deps.get'),
+            frontend(ctx),
+            manual(
+                'Configure the support repo. Substitute its name in mix ecto.migrate -r MyApp.SupportRepo --migrations-path deps/escalated/priv/repo/migrations',
+            ),
+            manual(
+                'Use Escalated.Router with your authenticated pipelines and supervise Escalated.Scheduler after the repo.',
+            ),
+            command('mix', 'escalated.doctor'),
+        ];
     throw new Error('No install plan for this framework.');
 }
 
-function execute(argv, dir) {
+function execute(argv, dir, capture = false) {
     // Windows package managers use .cmd and .bat shims. Only fixed command tokens may reach cmd.exe.
     if (!argv.every((arg) => /^[a-zA-Z0-9@_./:=+-]+$/.test(arg))) throw new Error('Invalid command argument.');
     const windows = process.platform === 'win32';
-    const result = spawnSync(windows ? 'cmd.exe' : argv[0],
-        windows ? ['/d', '/s', '/c', argv.join(' ')] : argv.slice(1), { cwd: dir, stdio: 'inherit' });
+    const result = spawnSync(
+        windows ? 'cmd.exe' : argv[0],
+        windows ? ['/d', '/s', '/c', argv.join(' ')] : argv.slice(1),
+        { cwd: dir, encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit' },
+    );
     if (result.error || result.status !== 0) {
         throw new Error(argv[0] + ' failed. Check the output and prerequisites before continuing.');
     }
+    if (capture) return result.stdout.trim();
 }
 
 async function confirm(prompt) {
@@ -234,17 +437,20 @@ export async function apply(steps, dir, ask = confirm, run = execute) {
     for (const step of steps) {
         const prompt = step.manual ? 'Completed this step? ' : 'Run this step? ';
         if (!(await ask(prompt + step.label))) return false;
-        if (!step.manual) await run(step.argv, dir);
+        if (step.build) await buildPackage(step.build, dir, run);
+        else if (!step.manual) await run(step.argv, dir);
     }
     return true;
 }
 
 async function main() {
-    const { values } = parseArgs({ options: {
-        'dry-run': { type: 'boolean' },
-        framework: { type: 'string' },
-        help: { type: 'boolean', short: 'h' },
-    } });
+    const { values } = parseArgs({
+        options: {
+            'dry-run': { type: 'boolean' },
+            framework: { type: 'string' },
+            help: { type: 'boolean', short: 'h' },
+        },
+    });
     console.log(logo());
     if (values.help) {
         console.log('Run in an existing app. Options: --dry-run, --framework <name>, --help');
@@ -261,7 +467,7 @@ async function main() {
     if (key !== 'wordpress') console.log('Shared UI requires ' + ui + ' ' + uiVersion + ' or later.');
     console.log('Guide: https://github.com/escalated-dev/escalated-' + key + '#readme\n');
     steps.forEach((step, i) => {
-        console.log((i + 1) + '. ' + (step.manual ? 'Check: ' : '') + step.label);
+        console.log(i + 1 + '. ' + (step.manual ? 'Check: ' : '') + step.label);
         if (step.detail) console.log('   ' + step.detail);
     });
     if (values['dry-run'] || !process.stdin.isTTY || !process.stdout.isTTY) {
@@ -270,7 +476,9 @@ async function main() {
     }
     console.log('\nReview the plan and back up your project and database. Commands can run project scripts.');
     const done = await apply(steps, dir);
-    console.log(done ? 'Checklist complete. Test the application before deploying.' : 'Stopped. Earlier changes are kept.');
+    console.log(
+        done ? 'Checklist complete. Test the application before deploying.' : 'Stopped. Earlier changes are kept.',
+    );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

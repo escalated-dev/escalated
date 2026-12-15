@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { detect } from './escalated.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { readdirSync } from 'node:fs';
+import { apply, plan } from './escalated.mjs';
 
 function project(t, files) {
     const dir = mkdtempSync(join(tmpdir(), 'escalated project '));
@@ -38,31 +42,36 @@ for (const [framework, file, contents] of examples) {
 
 test('leaves empty and unrelated projects alone', (t) => {
     assert.deepEqual(detect(project(t, {})), []);
-    assert.deepEqual(detect(project(t, {
-        'composer.json': '{"description":"laravel/framework"}',
-        'package.json': '{"scripts":{"postinstall":"@nestjs/core"}}',
-        Gemfile: '# gem "rails"',
-        'mix.exs': '{:phoenix_html, "~> 3"}',
-        'pyproject.toml': 'dependencies = ["django-extensions"]',
-        'pom.xml': '<artifactId>spring-core</artifactId>',
-    })), []);
+    assert.deepEqual(
+        detect(
+            project(t, {
+                'composer.json': '{"description":"laravel/framework"}',
+                'package.json': '{"scripts":{"postinstall":"@nestjs/core"}}',
+                Gemfile: '# gem "rails"',
+                'mix.exs': '{:phoenix_html, "~> 3"}',
+                'pyproject.toml': 'dependencies = ["django-extensions"]',
+                'pom.xml': '<artifactId>spring-core</artifactId>',
+            }),
+        ),
+        [],
+    );
 });
 
 test('reports every match in mixed workspaces without guessing', (t) => {
-    assert.deepEqual(detect(project(t, {
-        'composer.json': '\ufeff{"require":{"laravel/framework":"*"}}',
-        'package.json': '{"dependencies":{"@nestjs/core":"*"}}',
-    })), ['laravel', 'nestjs']);
+    assert.deepEqual(
+        detect(
+            project(t, {
+                'composer.json': '\ufeff{"require":{"laravel/framework":"*"}}',
+                'package.json': '{"dependencies":{"@nestjs/core":"*"}}',
+            }),
+        ),
+        ['laravel', 'nestjs'],
+    );
 });
 
 test('reports malformed manifests without echoing project contents', (t) => {
     assert.throws(() => detect(project(t, { 'package.json': 'private data' })), /Invalid package.json/);
 });
-
-
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { readdirSync } from 'node:fs';
 
 const entry = fileURLToPath(new URL('escalated.mjs', import.meta.url));
 const laravel = { 'composer.json': '{"require":{"laravel/framework":"^12"}}', artisan: '', 'package.json': '{}' };
@@ -105,23 +114,53 @@ test('does not run the npm-only Laravel setup in a pnpm project', (t) => {
     assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
 });
 
-
-import { apply, plan } from './escalated.mjs';
-
 test('asks before each action and stops on refusal or failure', async () => {
     const steps = [{ argv: ['first'] }, { manual: true }, { argv: ['last'] }];
     const ran = [];
     const answers = [true, false];
-    assert.equal(await apply(steps, '.', () => answers.shift(), ([cmd]) => ran.push(cmd)), false);
+    assert.equal(
+        await apply(
+            steps,
+            '.',
+            () => answers.shift(),
+            ([cmd]) => ran.push(cmd),
+        ),
+        false,
+    );
     assert.deepEqual(ran, ['first']);
-    await assert.rejects(apply(steps, '.', () => true, ([cmd]) => { throw Error(cmd); }), /first/);
+    await assert.rejects(
+        apply(
+            steps,
+            '.',
+            () => true,
+            ([cmd]) => {
+                throw Error(cmd);
+            },
+        ),
+        /first/,
+    );
 });
 
 const guides = {
+    nestjs: ['v1.2.18', 'npm run build', 'npm pack', 'escalated-nestjs-1.2.18.tgz', 'EscalatedModule.forRoot'],
+    adonis: ['v0.7.16', 'npm pack', 'escalated-adonis-0.7.16.tgz', 'node ace configure', 'node ace migration:run'],
+    dotnet: ['v0.2.17', 'dotnet pack', 'NuGet.Config', 'dotnet add package Escalated', 'dotnet ef database update'],
+    spring: ['v0.2.16', 'publishToMavenLocal', 'dev.escalated:escalated-spring:0.2.16'],
     django: ['escalated-django==0.8.4', 'INSTALLED_APPS', 'manage.py migrate escalated'],
     go: ['escalated-go@v0.2.17', 'migrations.Migrate'],
-    rails: ['escalated-locale.gemspec', 'v0.7.17', 'bundle install', 'rails generate escalated:install', 'rails db:migrate'],
-    symfony: ['escalated-symfony.git', 'escalated-symfony:0.3.15', 'config/routes/escalated.yaml', 'doctrine:migrations:migrate'],
+    rails: [
+        'escalated-locale.gemspec',
+        'v0.7.17',
+        'bundle install',
+        'rails generate escalated:install',
+        'rails db:migrate',
+    ],
+    symfony: [
+        'escalated-symfony.git',
+        'escalated-symfony:0.3.15',
+        'config/routes/escalated.yaml',
+        'doctrine:migrations:migrate',
+    ],
     phoenix: ['v0.3.1', 'mix deps.get', 'mix ecto.migrate'],
     wordpress: ['v1.6.16/escalated.zip', 'wp plugin activate escalated'],
 };
@@ -139,3 +178,39 @@ for (const [key, phrases] of Object.entries(guides)) {
         assert.equal(stdout.includes('@escalated-dev/escalated'), key !== 'wordpress');
     });
 }
+
+test('rejects a moved source tag before any build and removes the checkout', async (t) => {
+    const dir = project(t, { 'package.json': '{"dependencies":{"@nestjs/core":"11"}}' });
+    const commands = [];
+    let temp;
+    await assert.rejects(
+        apply(
+            plan(dir, 'nestjs'),
+            dir,
+            () => true,
+            (argv, cwd) => {
+                commands.push(argv[0]);
+                temp = cwd;
+                return '0000000';
+            },
+        ),
+        /commit/i,
+    );
+    assert.deepEqual(commands, ['git', 'git']);
+    assert.notEqual(temp, dir);
+    assert.throws(() => readdirSync(temp), { code: 'ENOENT' });
+    assert.deepEqual(readdirSync(dir), ['package.json']);
+});
+
+test('respects an existing backend dependency and UI', (t) => {
+    const dir = project(t, {
+        'package.json': JSON.stringify({
+            dependencies: {
+                '@nestjs/core': '11',
+                '@escalated-dev/escalated-nestjs': '*',
+                '@escalated-dev/escalated': '*',
+            },
+        }),
+    });
+    assert.doesNotMatch(cli(dir).stdout, /git clone|npm install/);
+});
