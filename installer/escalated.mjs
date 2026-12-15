@@ -50,3 +50,158 @@ export function detect(dir) {
     };
     return Object.keys(matches).filter((name) => matches[name]);
 }
+
+
+import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline/promises';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const ui = '@escalated-dev/escalated';
+const uiVersion = '0.12.14';
+const names = {
+    laravel: 'Laravel', symfony: 'Symfony', django: 'Django', go: 'Go', dotnet: '.NET', wordpress: 'WordPress',
+    spring: 'Spring Boot', rails: 'Rails', phoenix: 'Phoenix', nestjs: 'NestJS', adonis: 'AdonisJS',
+};
+
+function logo() {
+    const color = process.stdout.isTTY && !('NO_COLOR' in process.env);
+    const paint = (n, s) => color ? '\x1b[38;5;' + n + 'm' + s + '\x1b[0m' : s;
+    const top = '   ' + paint(214, '/\\');
+    const base = '  ' + paint(42, '/  ') + paint(99, ' \\');
+    return [top, base, top + '     Escalated', base + '    Project installer'].join('\n');
+}
+
+function manager(files, pkg) {
+    const signatures = { npm: ['package-lock.json', 'npm-shrinkwrap.json'], pnpm: ['pnpm-lock.yaml'],
+        yarn: ['yarn.lock'], bun: ['bun.lock', 'bun.lockb'] };
+    const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
+    const declared = pkg.packageManager?.split('@')[0];
+    if (declared && !found.includes(declared)) found.push(declared);
+    if (found.length > 1 || (declared && !Object.hasOwn(signatures, declared))) {
+        throw new Error('Resolve conflicting lockfiles or an unsupported packageManager in package.json.');
+    }
+    return found[0] ?? 'npm';
+}
+
+function command(...argv) {
+    return { argv, label: argv.join(' ') };
+}
+
+function manual(label) {
+    return { label, manual: true };
+}
+
+function frontend(ctx) {
+    if (!ctx.files.has('package.json')) {
+        return manual('In the Vue app, install ' + ui + '@' + uiVersion + ' and register the Inertia pages.');
+    }
+    if (ctx.deps[ui]) return manual('Verify that the existing ' + ui + ' is ' + uiVersion + ' or later.');
+    return command(ctx.pm, ctx.pm === 'npm' ? 'install' : 'add', ui + '@' + uiVersion);
+}
+
+function laravelSteps(ctx) {
+    const { files, dir, pm, deps } = ctx;
+    if (!files.has('artisan')) throw new Error('Run from the Laravel application root containing artisan.');
+    const backend = 'escalated-dev/escalated-laravel';
+    const steps = [];
+    if (!json(dir, 'composer.json').require?.[backend]) steps.push(command('composer', 'require', backend + ':1.9.24'));
+    else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
+
+    if (existsSync(join(dir, 'config', 'escalated.php'))) {
+        steps.push(frontend(ctx), manual('Escalated configuration exists. Review pending migrations and permissions.'));
+    } else if (pm === 'npm' && files.has('package.json') && !deps[ui]) {
+        steps.push({
+            ...command('php', 'artisan', 'escalated:install'),
+            detail: 'Publishes files, can change .env and the User model, runs npm and offers migrations and permission seeding. Review the database first.',
+        });
+    } else {
+        // Artisan runs npm unconditionally. Preserve the host package manager and existing UI constraint.
+        steps.push(frontend(ctx), command('php', 'artisan', 'escalated:install', '--config'),
+            command('php', 'artisan', 'escalated:install', '--migrations'),
+            manual('Review pending migrations and confirm the target database.'),
+            command('php', 'artisan', 'migrate'),
+            manual('Seed permissions using Escalated\\Laravel\\Database\\Seeders\\PermissionSeeder. Configure Ticketable and HasTickets on the User model.'));
+    }
+    steps.push(manual('Verify escalated-admin and escalated-agent gates, the scheduler, Vue page registration and /support.'));
+    return steps;
+}
+
+export function plan(dir, framework) {
+    const files = filesIn(dir);
+    const pkg = files.has('package.json') ? json(dir, 'package.json') : {};
+    const ctx = { dir, files, pm: manager(files, pkg), deps: { ...pkg.dependencies, ...pkg.devDependencies } };
+    if (framework === 'laravel') return laravelSteps(ctx);
+    throw new Error('No install plan for this framework.');
+}
+
+function execute(argv, dir) {
+    // Windows package managers use .cmd and .bat shims. Only fixed command tokens may reach cmd.exe.
+    if (!argv.every((arg) => /^[a-zA-Z0-9@_./:=+-]+$/.test(arg))) throw new Error('Invalid command argument.');
+    const windows = process.platform === 'win32';
+    const result = spawnSync(windows ? 'cmd.exe' : argv[0],
+        windows ? ['/d', '/s', '/c', argv.join(' ')] : argv.slice(1), { cwd: dir, stdio: 'inherit' });
+    if (result.error || result.status !== 0) {
+        throw new Error(argv[0] + ' failed. Check the output and prerequisites before continuing.');
+    }
+}
+
+async function confirm(prompt) {
+    const input = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+        return /^y(es)?$/i.test((await input.question(prompt + ' [y/N] ')).trim());
+    } finally {
+        input.close();
+    }
+}
+
+export async function apply(steps, dir, ask = confirm, run = execute) {
+    for (const step of steps) {
+        const prompt = step.manual ? 'Completed this step? ' : 'Run this step? ';
+        if (!(await ask(prompt + step.label))) return false;
+        if (!step.manual) await run(step.argv, dir);
+    }
+    return true;
+}
+
+async function main() {
+    const { values } = parseArgs({ options: {
+        'dry-run': { type: 'boolean' },
+        framework: { type: 'string' },
+        help: { type: 'boolean', short: 'h' },
+    } });
+    console.log(logo());
+    if (values.help) {
+        console.log('Run in an existing app. Options: --dry-run, --framework <name>, --help');
+        console.log(Object.keys(names).join(', '));
+        return;
+    }
+    const dir = process.cwd();
+    const matches = detect(dir);
+    if (!matches.length) throw new Error('Run from the root of an existing app. No supported project was detected.');
+    const key = values.framework ?? (matches.length === 1 ? matches[0] : undefined);
+    if (!matches.includes(key)) throw new Error('Choose a detected app with --framework: ' + matches.join(', '));
+    const steps = plan(dir, key);
+    console.log('\n' + names[key] + '  ·  ' + JSON.stringify(dir));
+    if (key !== 'wordpress') console.log('Shared UI requires ' + ui + ' ' + uiVersion + ' or later.');
+    console.log('Guide: https://github.com/escalated-dev/escalated-' + key + '#readme\n');
+    steps.forEach((step, i) => {
+        console.log((i + 1) + '. ' + (step.manual ? 'Check: ' : '') + step.label);
+        if (step.detail) console.log('   ' + step.detail);
+    });
+    if (values['dry-run'] || !process.stdin.isTTY || !process.stdout.isTTY) {
+        console.log('\nPreview only. Run in an interactive terminal to apply each step.');
+        return;
+    }
+    console.log('\nReview the plan and back up your project and database. Commands can run project scripts.');
+    const done = await apply(steps, dir);
+    console.log(done ? 'Checklist complete. Test the application before deploying.' : 'Stopped. Earlier changes are kept.');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    main().catch((error) => {
+        console.error('Escalated: ' + error.message);
+        process.exitCode = 1;
+    });
+}

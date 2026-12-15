@@ -58,3 +58,49 @@ test('reports every match in mixed workspaces without guessing', (t) => {
 test('reports malformed manifests without echoing project contents', (t) => {
     assert.throws(() => detect(project(t, { 'package.json': 'private data' })), /Invalid package.json/);
 });
+
+
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { readdirSync } from 'node:fs';
+
+const entry = fileURLToPath(new URL('escalated.mjs', import.meta.url));
+const laravel = { 'composer.json': '{"require":{"laravel/framework":"^12"}}', artisan: '', 'package.json': '{}' };
+
+function cli(dir, ...args) {
+    return spawnSync(process.execPath, [entry, ...args], { cwd: dir, encoding: 'utf8' });
+}
+
+test('Laravel previews the native setup once without touching the project', (t) => {
+    const dir = project(t, laravel);
+    const before = readdirSync(dir);
+    for (const args of [[], ['--dry-run'], ['--framework', 'laravel', '--dry-run']]) {
+        const { stdout, status } = cli(dir, ...args);
+        assert.equal(status, 0);
+        assert.match(stdout, /Escalated/);
+        assert.match(stdout, /Laravel/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:1\.9\.24/);
+        assert.match(stdout, /php artisan escalated:install/);
+        assert.match(stdout, /0\.12\.14/);
+        assert.doesNotMatch(stdout, /php artisan migrate\b/);
+        assert.match(stdout, /Preview/);
+    }
+    assert.deepEqual(readdirSync(dir), before);
+});
+
+test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {
+    const empty = project(t, {});
+    assert.match(cli(empty).stderr, /existing app/);
+    assert.deepEqual(readdirSync(empty), []);
+    const dir = project(t, { ...laravel, 'go.mod': '' });
+    for (const args of [[], ['--framework', 'rails'], ['--framework', 'laravel;echo'], ['--yes']]) {
+        assert.notEqual(cli(dir, ...args).status, 0);
+    }
+    assert.equal(cli(dir, '--framework=laravel').status, 0);
+});
+
+test('does not run the npm-only Laravel setup in a pnpm project', (t) => {
+    const { stdout } = cli(project(t, { ...laravel, 'pnpm-lock.yaml': '' }));
+    assert.match(stdout, /pnpm add @escalated-dev\/escalated@0.12.14/);
+    assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
+});
