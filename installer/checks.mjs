@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { detect } from './escalated.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readdirSync } from 'node:fs';
-import { apply, plan } from './escalated.mjs';
+import { apply, detect, plan } from './escalated.mjs';
 
 function project(t, files) {
     const dir = mkdtempSync(join(tmpdir(), 'escalated project '));
@@ -214,3 +213,73 @@ test('respects an existing backend dependency and UI', (t) => {
     });
     assert.doesNotMatch(cli(dir).stdout, /git clone|npm install/);
 });
+
+test('refuses conflicting package managers before running anything', (t) => {
+    const dir = project(t, { ...laravel, 'yarn.lock': '', 'bun.lock': '' });
+    assert.match(cli(dir).stderr, /conflicting lockfiles/);
+});
+
+test('does not repeat Laravel setup or install new packages on a configured app', (t) => {
+    const dir = project(t, {
+        ...laravel,
+        'package.json': '{"dependencies":{"@escalated-dev/escalated":"0.12.14"}}',
+        'composer.json': '{"require":{"laravel/framework":"*","escalated-dev/escalated-laravel":"*"}}',
+    });
+    mkdirSync(join(dir, 'config'));
+    mkdirSync(join(dir, 'vendor/escalated-dev/escalated-laravel'), { recursive: true });
+    writeFileSync(join(dir, 'config/escalated.php'), '');
+    assert.ok(plan(dir, 'laravel').every((step) => step.manual));
+});
+
+test('keeps an existing package if the local build is repeated', async (t) => {
+    const dir = project(t, { 'package.json': '{}' });
+    const [step] = plan(dir, 'adonis');
+    const run = (argv, cwd) => {
+        if (argv[1] === 'rev-parse') return step.build.commit;
+        if (argv[1] === 'pack') writeFileSync(join(cwd, step.build.artifact), 'build');
+    };
+    await apply([step], dir, () => true, run);
+    await assert.rejects(
+        apply([step], dir, () => true, run),
+        /overwrite/,
+    );
+    assert.equal(readFileSync(join(dir, step.build.output), 'utf8'), 'build');
+});
+
+for (const ext of ['ps1', 'sh']) {
+    test('install.' + ext + ' verifies the installer and forwards preview options', (t) => {
+        const dir = project(t, laravel);
+        const launcher = readFileSync(new URL('../install.' + ext, import.meta.url), 'utf8');
+        const hash = createHash('sha256').update(readFileSync(entry)).digest('hex');
+        assert.ok(launcher.includes(hash), 'Refresh the installer digest in both launchers');
+        assert.ok(
+            launcher.includes('https://raw.githubusercontent.com/escalated-dev/escalated/main/installer/escalated.mjs'),
+        );
+        if (ext !== (process.platform === 'win32' ? 'ps1' : 'sh')) return;
+        const env = { ...process.env, FIXTURE: entry };
+        const run = (text) =>
+            ext === 'ps1'
+                ? spawnSync(
+                      'powershell.exe',
+                      [
+                          '-NoProfile',
+                          '-Command',
+                          'function Invoke-WebRequest { param($Uri,$OutFile,[switch]$UseBasicParsing) Copy-Item -LiteralPath $env:FIXTURE -Destination $OutFile }; & { ' +
+                              text +
+                              '\n} --framework laravel --dry-run; if (!$?) {exit 1}',
+                      ],
+                      { cwd: dir, env, encoding: 'utf8' },
+                  )
+                : spawnSync(
+                      'sh',
+                      ['-c', 'curl() { cat "$FIXTURE"; }\n' + text, 'sh', '--framework', 'laravel', '--dry-run'],
+                      { cwd: dir, env, encoding: 'utf8' },
+                  );
+        const preview = run(launcher);
+        assert.equal(preview.status, 0, preview.stderr);
+        assert.match(preview.stdout, /Laravel/);
+        const corrupt = run(launcher.replace(hash, '0'.repeat(64)));
+        assert.notEqual(corrupt.status, 0);
+        assert.doesNotMatch(corrupt.stdout, /Laravel/);
+    });
+}
