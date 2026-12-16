@@ -4,6 +4,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+## [0.12.15] - 2026-12-16
+
 ### Fixed
 
 - Show SSO provider errors and explain how to restore unavailable SAML support. Administrators can still switch providers or disable SSO. Hosts that omit the availability flag retain their existing behavior.
