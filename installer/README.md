@@ -23,13 +23,13 @@ Use Node.js 22+ (24+ for AdonisJS) and the tools for your framework. Check the b
 - The preview reads local manifests. It runs no application commands. Without an interactive terminal the installer ends after the preview.
 - Type `y` to run a displayed command or build. At a **Check** step, make the requested edits yourself before confirming. The backend README linked in the preview covers the framework-specific code.
 - Press Enter to stop. Completed changes stay in place. On failure, fix the cause and review the next preview before proceeding. Native commands can make several changes in one step. Inspect their output, especially after partial installs.
-- For a separate frontend, use its own package manager to add `@escalated-dev/escalated@0.12.14` and register the [Inertia pages](../docs/getting-started.md). For a root `package.json`, check the proposed package manager. The installer considers `packageManager` and npm, pnpm, Yarn and Bun lockfiles.
+- For a separate frontend, use its own package manager to add `@escalated-dev/escalated@0.12.15` and register the [Inertia pages](../docs/getting-started.md). For a root `package.json`, check the proposed package manager. The installer considers `packageManager` and npm, pnpm, Yarn and Bun lockfiles.
 
 ## Backend steps
 
 | Option | How setup works |
 | --- | --- |
-| `laravel` | Composer installs 1.9.24. For a fresh npm app, Artisan publishes files, offers migration and permission setup, runs npm and can edit the User model and environment. For other package managers or an existing UI, the guide separates those steps. With a published config it avoids running setup again. Check gates, scheduling, the Vue resolver and Tailwind sources before visiting `/support`. |
+| `laravel` | Composer installs 1.9.25. Applications without SAML can use phpseclib 3 or 4. For SAML, [require the toolkit explicitly](https://github.com/escalated-dev/escalated-laravel/blob/v1.9.25/docs/access-control.md#upgrading-a-saml-installation-to-1925) before upgrading. For a fresh npm app, Artisan publishes files, offers migration and permission setup, runs npm and can edit the User model and environment. For other package managers or an existing UI, the guide separates those steps. With a published config it avoids running setup again. Check gates, scheduling, the Vue resolver and Tailwind sources before visiting `/support`. |
 | `symfony` | Composer uses the GitHub VCS repository. Register the bundle, configure Inertia, import routes and review Doctrine migrations. |
 | `rails` | Add the GitHub engine and locale gem to the Gemfile, then run Bundler, the generator, migrations and the doctor check. |
 | `django` | Activate the project virtual environment. Review the PyPI pin, apps and URL configuration before migrating. |

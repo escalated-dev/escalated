@@ -88,13 +88,26 @@ test('Laravel previews the native setup once without touching the project', (t) 
         assert.equal(status, 0);
         assert.match(stdout, /Escalated/);
         assert.match(stdout, /Laravel/);
-        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:1\.9\.24/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:1\.9\.25/);
         assert.match(stdout, /php artisan escalated:install/);
         assert.match(stdout, /0\.12\.14/);
         assert.doesNotMatch(stdout, /php artisan migrate\b/);
         assert.match(stdout, /Preview/);
     }
     assert.deepEqual(readdirSync(dir), before);
+});
+
+test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
+    const dir = project(t, {
+        ...laravel,
+        'composer.json': '{"require":{"laravel/framework":"^12","phpseclib/phpseclib":"^4.0"}}',
+    });
+    const steps = plan(dir, 'laravel');
+    assert.deepEqual(
+        steps.filter((s) => s.argv?.[0] === 'composer').map((s) => s.argv),
+        [['composer', 'require', 'escalated-dev/escalated-laravel:1.9.25']],
+    );
+    assert.match(cli(dir).stdout, /SAML.*phpseclib 3/);
 });
 
 test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {
@@ -110,7 +123,7 @@ test('refuses unsupported, ambiguous or mismatched targets and unknown options',
 
 test('does not run the npm-only Laravel setup in a pnpm project', (t) => {
     const { stdout } = cli(project(t, { ...laravel, 'pnpm-lock.yaml': '' }));
-    assert.match(stdout, /pnpm add @escalated-dev\/escalated@0.12.14/);
+    assert.match(stdout, /pnpm add @escalated-dev\/escalated@0\.12\.15/);
     assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
 });
 
