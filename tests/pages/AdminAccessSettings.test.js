@@ -13,14 +13,17 @@ import TwoFactor from '../../src/pages/Admin/Settings/TwoFactor.vue';
  *   `two_factor_required` setting from there, saved through
  *   `escalated.admin.settings.update`.
  */
-const state = vi.hoisted(() => ({ page: null, post: vi.fn() }));
+const state = vi.hoisted(() => ({ page: null, post: vi.fn(), form: null }));
 
 vi.mock('@inertiajs/vue3', async () => {
     const { reactive } = await import('vue');
     state.page = reactive({ props: {} });
     return {
         usePage: () => state.page,
-        useForm: (data) => reactive({ ...data, errors: {}, processing: false, post: vi.fn() }),
+        useForm: (data) => {
+            state.form = reactive({ ...data, errors: {}, processing: false, post: vi.fn() });
+            return state.form;
+        },
         router: { post: state.post },
         Link: { template: '<a><slot /></a>' },
     };
@@ -46,6 +49,44 @@ const endpoints = {
     oauth_redirect: 'https://help.example.test/support/sso/oauth/callback',
     jwt_callback: 'https://help.example.test/support/sso/jwt/callback',
 };
+
+describe('Admin/Settings/SsoSettings provider availability', () => {
+    it.each([{}, { samlAvailable: true }, { samlAvailable: null }])(
+        'allows SAML unless explicitly unavailable with props %j',
+        (props) => {
+            const wrapper = mount(SsoSettings, { props: { settings: {}, ...props }, ...mountOptions });
+            expect(wrapper.get('option[value="saml"]').element.disabled).toBe(false);
+            expect(wrapper.text()).not.toContain('onelogin');
+        },
+    );
+
+    it('keeps a configured provider visible and lets the admin switch away', async () => {
+        const wrapper = mount(SsoSettings, {
+            props: { settings: { sso_provider: 'saml' }, samlAvailable: false },
+            ...mountOptions,
+        });
+        expect(wrapper.get('select').element.value).toBe('saml');
+        expect(wrapper.get('option[value="saml"]').element.disabled).toBe(true);
+        expect(wrapper.get('[role="alert"]').text()).toContain('composer require "onelogin/php-saml:^4.3"');
+        expect(wrapper.get('button[type="submit"]').element.disabled).toBe(true);
+        await wrapper.get('form').trigger('submit');
+        expect(state.form.post).not.toHaveBeenCalled();
+        await wrapper.get('select').setValue('none');
+        expect(wrapper.get('button[type="submit"]').element.disabled).toBe(false);
+        await wrapper.get('form').trigger('submit');
+        expect(state.form.post).toHaveBeenCalledOnce();
+        await wrapper.setProps({ samlAvailable: true });
+        expect(wrapper.get('option[value="saml"]').element.disabled).toBe(false);
+        expect(wrapper.text()).not.toContain('onelogin');
+    });
+
+    it('shows backend validation errors alongside the provider', async () => {
+        const wrapper = mount(SsoSettings, { props: { settings: {} }, ...mountOptions });
+        state.form.errors.sso_provider = 'Check the provider installation';
+        await wrapper.vm.$nextTick();
+        expect(wrapper.get('[role="alert"]').text()).toContain('Check the provider installation');
+    });
+});
 
 describe('Admin/Settings/SsoSettings endpoints', () => {
     it('shows every endpoint the backend sends, read-only', () => {

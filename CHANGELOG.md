@@ -4,6 +4,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Fixed
+
+- Show SSO provider errors and explain how to restore unavailable SAML support. Administrators can still switch providers or disable SSO. Hosts that omit the availability flag retain their existing behavior.
+
 ### Added
 
 - Guide installation in existing applications with shell and PowerShell launchers, a preview and framework-specific prompts for eleven backends.

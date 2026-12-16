@@ -647,6 +647,7 @@
         "Escalated/Admin/Settings/SsoSettings": {
             "props": [
                 "endpoints",
+                "samlAvailable",
                 "settings"
             ],
             "required": []
