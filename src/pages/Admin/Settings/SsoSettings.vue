@@ -5,6 +5,8 @@ import { useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
     settings: Object,
+    // Older hosts do not report provider availability.
+    samlAvailable: { type: Boolean, default: null },
     // Read-only URLs the admin gives the identity provider:
     // {login, sp_entity_id, metadata, acs, oauth_redirect, jwt_callback}.
     endpoints: { type: Object, default: null },
@@ -63,7 +65,10 @@ function readCertificate(event) {
     reader.readAsText(file);
 }
 
+const samlBlocked = computed(() => form.sso_provider === 'saml' && props.samlAvailable === false);
+
 function submit() {
+    if (samlBlocked.value) return;
     form.post(route('escalated.admin.settings.sso.update'));
 }
 </script>
@@ -76,21 +81,47 @@ function submit() {
                 <h3 class="mb-5 text-sm font-semibold text-[var(--esc-panel-text)]">Single Sign-On</h3>
                 <div class="space-y-5">
                     <div>
-                        <label class="block text-sm font-medium text-[var(--esc-panel-text-secondary)]"
+                        <label
+                            for="sso-provider"
+                            class="block text-sm font-medium text-[var(--esc-panel-text-secondary)]"
                             >SSO Provider</label
                         >
                         <p class="mt-0.5 text-xs text-[var(--esc-panel-text-muted)]">
                             Choose how users authenticate with your identity provider
                         </p>
                         <select
+                            id="sso-provider"
                             v-model="form.sso_provider"
+                            :aria-describedby="
+                                form.errors.sso_provider || samlAvailable === false ? 'sso-provider-help' : undefined
+                            "
+                            :aria-invalid="samlBlocked || !!form.errors.sso_provider"
                             class="mt-2 w-48 rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
+                            @change="form.clearErrors?.('sso_provider')"
                         >
                             <option value="none">None (disabled)</option>
-                            <option value="saml">SAML 2.0</option>
+                            <option value="saml" :disabled="samlAvailable === false">SAML 2.0</option>
                             <option value="jwt">JWT</option>
                             <option value="oauth">OAuth 2.0 / OIDC</option>
                         </select>
+                        <p
+                            v-if="form.errors.sso_provider"
+                            id="sso-provider-help"
+                            role="alert"
+                            class="mt-2 text-sm text-rose-400"
+                        >
+                            {{ form.errors.sso_provider }}
+                        </p>
+                        <p
+                            v-else-if="samlAvailable === false"
+                            id="sso-provider-help"
+                            role="alert"
+                            class="mt-2 text-sm text-[var(--esc-panel-text-secondary)]"
+                        >
+                            SAML is unavailable. Run <code>composer require "onelogin/php-saml:^4.3"</code> in your
+                            application and reload this page.
+                            <span v-if="samlBlocked">You can also select a different provider or turn SSO off.</span>
+                        </p>
                     </div>
                 </div>
             </div>
@@ -145,7 +176,10 @@ function submit() {
                             placeholder="https://idp.example.com/metadata"
                             class="mt-2 w-full rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] placeholder-[var(--esc-panel-text-muted)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
                         />
-                        <div v-if="form.errors.sso_entity_id" class="mt-1 text-sm text-rose-400">
+                        <div
+                            v-if="form.errors.sso_entity_id && form.errors.sso_entity_id !== form.errors.sso_provider"
+                            class="mt-1 text-sm text-rose-400"
+                        >
                             {{ form.errors.sso_entity_id }}
                         </div>
                     </div>
@@ -433,7 +467,7 @@ function submit() {
                 <span v-if="form.recentlySuccessful" class="text-sm text-emerald-400">Saved.</span>
                 <button
                     type="submit"
-                    :disabled="form.processing"
+                    :disabled="form.processing || samlBlocked"
                     class="rounded-lg bg-gradient-to-r from-[var(--esc-panel-accent)] to-[var(--esc-panel-accent-secondary)] px-5 py-2 text-sm font-medium text-white shadow-lg shadow-[var(--esc-panel-bg)]/20 transition-all hover:from-[var(--esc-panel-accent-hover)] hover:to-[var(--esc-panel-accent-secondary-hover)] disabled:opacity-50"
                 >
                     {{ form.processing ? 'Saving...' : 'Save SSO Settings' }}
