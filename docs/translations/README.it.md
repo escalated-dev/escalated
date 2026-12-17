@@ -156,6 +156,7 @@
   <a href="https://inertiajs.com"><img src="https://img.shields.io/badge/Inertia_1--3-9553E9?style=for-the-badge&logo=inertia&logoColor=white" alt="Inertia 1, 2 and 3"></a>
   <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS"></a>
   <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/Plugin_SDK_in_TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="Plugin SDK in TypeScript"></a>
+  <a href="https://www.npmjs.com/package/@escalated-dev/escalated"><img src="https://img.shields.io/npm/v/@escalated-dev/escalated?label=npm&color=CB3837&style=for-the-badge&logo=npm&logoColor=white" alt="@escalated-dev/escalated on npm"></a>
 </p>
 
 ## Avvio rapido
