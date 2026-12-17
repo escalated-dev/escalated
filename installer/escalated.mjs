@@ -73,7 +73,8 @@ export function detect(dir) {
 }
 
 const ui = '@escalated-dev/escalated';
-const uiVersion = '0.12.14';
+const minimumUiVersion = '0.12.14';
+const uiVersion = '0.12.15';
 const names = {
     laravel: 'Laravel',
     symfony: 'Symfony',
@@ -124,7 +125,7 @@ function frontend(ctx) {
     if (!ctx.files.has('package.json')) {
         return manual('In the Vue app, install ' + ui + '@' + uiVersion + ' and register the Inertia pages.');
     }
-    if (ctx.deps[ui]) return manual('Verify that the existing ' + ui + ' is ' + uiVersion + ' or later.');
+    if (ctx.deps[ui]) return manual('Verify that the existing ' + ui + ' is ' + minimumUiVersion + ' or later.');
     return command(ctx.pm, ctx.pm === 'npm' ? 'install' : 'add', ui + '@' + uiVersion);
 }
 
@@ -133,7 +134,7 @@ function laravelSteps(ctx) {
     if (!files.has('artisan')) throw new Error('Run from the Laravel application root containing artisan.');
     const backend = 'escalated-dev/escalated-laravel';
     const steps = [];
-    if (!json(dir, 'composer.json').require?.[backend]) steps.push(command('composer', 'require', backend + ':1.9.24'));
+    if (!json(dir, 'composer.json').require?.[backend]) steps.push(command('composer', 'require', backend + ':1.9.25'));
     else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
@@ -266,7 +267,8 @@ const releases = {
 
 const packages = 'escalated-packages';
 const requirements = {
-    laravel: 'Laravel 11.39+, 12 or 13, Composer and PHP 8.2+ (8.3+ for Laravel 13)',
+    laravel:
+        'Laravel 11.39+, 12 or 13, Composer and PHP 8.2+ (8.3+ for Laravel 13). Optional SAML requires onelogin/php-saml ^4.3 and phpseclib 3',
     symfony:
         'Symfony 6.4 or 7.x, PHP 8.2+, Composer and Doctrine Migrations. For the UI configure an Inertia bundle such as rompetomp/inertia-bundle',
     nestjs: 'Node.js 22+, npm, Git, NestJS 11 and TypeORM 0.3',
@@ -489,7 +491,7 @@ async function main() {
     const steps = plan(dir, key);
     console.log('\n' + names[key] + '  ·  ' + JSON.stringify(dir));
     if (requirements[key]) console.log('Requires ' + requirements[key] + '.');
-    if (key !== 'wordpress') console.log('Shared UI requires ' + ui + ' ' + uiVersion + ' or later.');
+    if (key !== 'wordpress') console.log('Shared UI requires ' + ui + ' ' + minimumUiVersion + ' or later.');
     console.log('Guide: https://github.com/escalated-dev/escalated-' + key + '#readme\n');
     steps.forEach((step, i) => {
         console.log(i + 1 + '. ' + (step.manual ? 'Check: ' : '') + step.label);
