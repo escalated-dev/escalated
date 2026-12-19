@@ -88,7 +88,7 @@ test('Laravel previews the native setup once without touching the project', (t) 
         assert.equal(status, 0);
         assert.match(stdout, /Escalated/);
         assert.match(stdout, /Laravel/);
-        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:1\.9\.25/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:1\.9\.26/);
         assert.match(stdout, /php artisan escalated:install/);
         assert.match(stdout, /0\.12\.14/);
         assert.doesNotMatch(stdout, /php artisan migrate\b/);
@@ -105,7 +105,7 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
     const steps = plan(dir, 'laravel');
     assert.deepEqual(
         steps.filter((s) => s.argv?.[0] === 'composer').map((s) => s.argv),
-        [['composer', 'require', 'escalated-dev/escalated-laravel:1.9.25']],
+        [['composer', 'require', 'escalated-dev/escalated-laravel:1.9.26']],
     );
     assert.match(cli(dir).stdout, /SAML.*phpseclib 3/);
 });
@@ -155,27 +155,53 @@ test('asks before each action and stops on refusal or failure', async () => {
 });
 
 const guides = {
-    nestjs: ['v1.2.18', 'npm run build', 'npm pack', 'escalated-nestjs-1.2.18.tgz', 'EscalatedModule.forRoot'],
-    adonis: ['v0.7.16', 'npm pack', 'escalated-adonis-0.7.16.tgz', 'node ace configure', 'node ace migration:run'],
-    dotnet: ['v0.2.17', 'dotnet pack', 'NuGet.Config', 'dotnet add package Escalated', 'dotnet ef database update'],
-    spring: ['v0.2.16', 'publishToMavenLocal', 'dev.escalated:escalated-spring:0.2.16'],
-    django: ['escalated-django==0.8.4', 'INSTALLED_APPS', 'manage.py migrate escalated'],
-    go: ['escalated-go@v0.2.17', 'migrations.Migrate'],
+    nestjs: [
+        'v1.2.19',
+        'Verify commit 744562e5011ed3e1cd7ac90f544647e4399b5c3e',
+        'npm run build',
+        'npm pack',
+        'escalated-nestjs-1.2.19.tgz',
+        'EscalatedModule.forRoot',
+    ],
+    adonis: [
+        'v0.7.17',
+        'Verify commit f713ae7208ae62e21f81fc6238bcbbcc66e67860',
+        'npm pack',
+        'escalated-adonis-0.7.17.tgz',
+        'node ace configure',
+        'node ace migration:run',
+    ],
+    dotnet: [
+        'v0.2.18',
+        'Verify commit 8fbc230f8756a2c6893b06fb945d4083da4fd396',
+        'dotnet pack',
+        'NuGet.Config',
+        'dotnet add package Escalated',
+        'dotnet ef database update',
+    ],
+    spring: [
+        'v0.2.17',
+        'Verify commit effc3cf5bfe12855ad63b38cfad3b77e640b7d3d',
+        'publishToMavenLocal',
+        'dev.escalated:escalated-spring:0.2.17',
+    ],
+    django: ['escalated-django==0.8.5', 'INSTALLED_APPS', 'manage.py migrate escalated'],
+    go: ['escalated-go@v0.2.18', 'migrations.Migrate'],
     rails: [
         'escalated-locale.gemspec',
-        'v0.7.17',
+        'v0.7.18',
         'bundle install',
         'rails generate escalated:install',
         'rails db:migrate',
     ],
     symfony: [
         'escalated-symfony.git',
-        'escalated-symfony:0.3.15',
+        'escalated-symfony:0.3.16',
         'config/routes/escalated.yaml',
         'doctrine:migrations:migrate',
     ],
-    phoenix: ['v0.3.1', 'mix deps.get', 'mix ecto.migrate'],
-    wordpress: ['v1.6.16/escalated.zip', 'wp plugin activate escalated'],
+    phoenix: ['v0.3.2', 'mix deps.get', 'mix ecto.migrate'],
+    wordpress: ['v1.6.17/escalated.zip', 'wp plugin activate escalated'],
 };
 
 for (const [key, phrases] of Object.entries(guides)) {

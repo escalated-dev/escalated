@@ -134,7 +134,7 @@ function laravelSteps(ctx) {
     if (!files.has('artisan')) throw new Error('Run from the Laravel application root containing artisan.');
     const backend = 'escalated-dev/escalated-laravel';
     const steps = [];
-    if (!json(dir, 'composer.json').require?.[backend]) steps.push(command('composer', 'require', backend + ':1.9.25'));
+    if (!json(dir, 'composer.json').require?.[backend]) steps.push(command('composer', 'require', backend + ':1.9.26'));
     else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
@@ -181,7 +181,7 @@ function symfonySteps(ctx) {
             }
             steps.push(command('composer', 'config', 'repositories.escalated-symfony', 'vcs', repo));
         }
-        steps.push(command('composer', 'require', key + ':0.3.15'));
+        steps.push(command('composer', 'require', key + ':0.3.16'));
     }
     return [
         ...steps,
@@ -211,7 +211,7 @@ function railsSteps(ctx) {
     if (!installed)
         steps.push(
             manual(
-                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.17'",
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.18'",
             ),
         );
     steps.push(command('bundle', 'install'), frontend(ctx));
@@ -230,9 +230,9 @@ function djangoSteps(ctx) {
     const python = process.platform === 'win32' ? 'python' : 'python3';
     return [
         manual(
-            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.4 in project dependencies.',
+            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.5 in project dependencies.',
         ),
-        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.4'),
+        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.5'),
         frontend(ctx),
         manual(
             'Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.',
@@ -244,7 +244,7 @@ function djangoSteps(ctx) {
 }
 
 function wordpressSteps(ctx) {
-    const url = 'https://github.com/escalated-dev/escalated-wordpress/releases/download/v1.6.16/escalated.zip';
+    const url = 'https://github.com/escalated-dev/escalated-wordpress/releases/download/v1.6.17/escalated.zip';
     const steps = existsSync(join(ctx.dir, 'wp-content/plugins/escalated'))
         ? [manual('Review the existing Escalated plugin version and activation status.')]
         : [
@@ -259,10 +259,10 @@ function wordpressSteps(ctx) {
 }
 
 const releases = {
-    nestjs: ['1.2.18', '33024ce00bb497b2d6c074537edf280bf282463b'],
-    adonis: ['0.7.16', '37f34705293205419747c33f84ee76a9cf978c4a'],
-    dotnet: ['0.2.17', '56e50c889b6843e1b13ceb7a8f009972c950837a'],
-    spring: ['0.2.16', 'bacb56119b3d710c4ee61bcd3952aed4a39051cf'],
+    nestjs: ['1.2.19', '744562e5011ed3e1cd7ac90f544647e4399b5c3e'],
+    adonis: ['0.7.17', 'f713ae7208ae62e21f81fc6238bcbbcc66e67860'],
+    dotnet: ['0.2.18', '8fbc230f8756a2c6893b06fb945d4083da4fd396'],
+    spring: ['0.2.17', 'effc3cf5bfe12855ad63b38cfad3b77e640b7d3d'],
 };
 
 const packages = 'escalated-packages';
@@ -411,7 +411,7 @@ export function plan(dir, framework) {
     if (framework === 'go')
         return [
             manual('Check Go 1.26.9+ and the host database driver.'),
-            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.17'),
+            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.18'),
             frontend(ctx),
             manual(
                 'Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.',
@@ -420,7 +420,7 @@ export function plan(dir, framework) {
     if (framework === 'phoenix')
         return [
             manual(
-                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.1"}',
+                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.2"}',
             ),
             command('mix', 'deps.get'),
             frontend(ctx),
