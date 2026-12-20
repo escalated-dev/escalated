@@ -200,7 +200,7 @@ function logo() {
 
 const signatures = {
     npm: ['package-lock.json', 'npm-shrinkwrap.json'],
-    pnpm: ['pnpm-lock.yaml', 'pnpm-workspace.yaml'],
+    pnpm: ['pnpm-lock.yaml'],
     yarn: ['yarn.lock'],
     bun: ['bun.lock', 'bun.lockb'],
 };
@@ -214,7 +214,8 @@ function managerIn(files, pkg, where) {
             'Resolve conflicting lockfiles or an unsupported packageManager in ' + join(where, 'package.json') + '.',
         );
     }
-    return found[0];
+    // Starters can ship pnpm build settings alongside an npm lockfile.
+    return found[0] ?? (files.has('pnpm-workspace.yaml') ? 'pnpm' : undefined);
 }
 
 // Workspace members usually have no lockfile. Look up to the repository root, never outside it.

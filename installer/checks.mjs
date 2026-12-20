@@ -214,6 +214,20 @@ test('uses the package manager of the workspace root in a monorepo', (t) => {
     assert.match(cli(nest).stdout, /pnpm add \.\/escalated-packages\/escalated-dev-escalated-nestjs-/);
 });
 
+test('uses the AdonisJS starter npm lock when pnpm only supplies build settings', (t) => {
+    const files = {
+        'package.json': '{"dependencies":{"@adonisjs/core":"*"}}',
+        'package-lock.json': '{}',
+        'pnpm-workspace.yaml': 'allowBuilds:\n  better-sqlite3: true\n',
+    };
+    const preview = cli(project(t, files));
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stdout, /npm install @escalated-dev\/escalated@/);
+    const conflicting = cli(project(t, { ...files, 'pnpm-lock.yaml': '' }));
+    assert.notEqual(conflicting.status, 0);
+    assert.match(conflicting.stderr, /conflicting lockfiles/);
+});
+
 test('prefers the application lockfile and stays inside the repository', (t) => {
     const own = workspace(t, { 'pnpm-lock.yaml': '' }, { ...laravel, 'yarn.lock': '' });
     assert.match(cli(own).stdout, /yarn add @escalated-dev\/escalated/);
