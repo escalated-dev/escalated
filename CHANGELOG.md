@@ -4,6 +4,16 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Fixed
+
+- Installer: require Laravel and Symfony packages with a caret range (`^1.9.26`, `^0.3.16`) so hosts receive patch releases. Version ranges now reach Composer intact on Windows.
+- Installer: map the .NET `Escalated` package only to the local build with NuGet package source mapping. A new NuGet.Config is created with the mapping, and an existing one must contain it before the package is added.
+- Installer: download the WordPress release ZIP and check its pinned SHA-256 digest before WP-CLI installs it.
+- Installer: launchers fetch the installer from a fixed commit, so the embedded digest always describes the same file. `installer/pin.mjs` moves both launchers to a new commit.
+- Installer: use the package manager of the workspace root in pnpm, Yarn, Bun and npm monorepos instead of falling back to npm.
+- Installer: conflicting JavaScript lockfiles now hold back only the UI step. Backend-only steps such as Composer, Bundler and Go still run.
+- Installer: detect Django only from `manage.py` or a real dependency entry, not from any mention of Django in `pyproject.toml`.
+
 ## [0.12.15] - 2026-12-16
 
 ### Fixed
