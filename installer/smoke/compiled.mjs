@@ -88,7 +88,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-security'
-    runtimeOnly 'com.h2database:h2'
+    runtimeOnly 'org.postgresql:postgresql'
 }
 `,
             );
@@ -113,7 +113,7 @@ public class Host {
                 'gradle',
                 '--no-daemon',
                 'bootRun',
-                '--args=--server.port=0 --escalated.enabled=true --escalated.broadcasting.enabled=true',
+                '--args=--server.port=0 --spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/host --spring.datasource.username=postgres --spring.datasource.password=smoke --escalated.enabled=true --escalated.broadcasting.enabled=true',
             );
         },
     },

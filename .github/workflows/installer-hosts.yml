@@ -31,7 +31,7 @@ jobs:
 
     services:
       postgres:
-        image: ${{ contains(fromJSON('["nestjs","adonis"]'), matrix.host) && 'postgres:17' || '' }}
+        image: ${{ contains(fromJSON('["nestjs","symfony","spring"]'), matrix.host) && 'postgres:17' || '' }}
         env:
           POSTGRES_DB: host
           POSTGRES_PASSWORD: smoke

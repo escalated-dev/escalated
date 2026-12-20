@@ -90,14 +90,12 @@ export const hosts = {
                 .find((step) => step.argv?.[1] === 'require')
                 .argv[2].split(':')[1];
             demo(ctx, 'symfony', version);
+            process.env.DATABASE_URL = process.env.HOST_DB;
             const composer = JSON.parse(ctx.read('composer.json'));
             delete composer.require['escalated-dev/escalated-symfony'];
             delete composer.repositories;
             ctx.write('composer.json', JSON.stringify(composer));
-            ctx.write(
-                '.env',
-                'APP_ENV=dev\nAPP_SECRET=smoke\nDATABASE_URL=sqlite:///%kernel.project_dir%/var/host.db\nMAILER_DSN=null://null\n',
-            );
+            ctx.write('.env', 'APP_ENV=dev\nAPP_SECRET=smoke\nMAILER_DSN=null://null\n');
         },
         async install({ next, frontend, run }) {
             await next('composer config');

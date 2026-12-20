@@ -1,3 +1,5 @@
+import { cpSync } from 'node:fs';
+import { join } from 'node:path';
 export const nodeHosts = {
     nestjs: {
         setup({ write }) {
@@ -8,6 +10,7 @@ export const nodeHosts = {
                     dependencies: {
                         '@nestjs/common': '^11',
                         '@nestjs/core': '^11',
+                        '@nestjs/platform-express': '^11',
                         '@nestjs/typeorm': '^11',
                         typeorm: '^0.3',
                         pg: '^8',
@@ -56,25 +59,22 @@ Module({
         },
     },
     adonis: {
-        setup({ run }) {
-            Object.assign(process.env, {
-                DB_HOST: '127.0.0.1',
-                DB_PORT: '5432',
-                DB_USER: 'postgres',
-                DB_PASSWORD: 'smoke',
-                DB_DATABASE: 'host',
-            });
+        setup({ dir, run, read, write }) {
+            run('git', 'init', '-q', '.starter');
             run(
-                'npx',
-                '--yes',
-                'create-adonisjs',
-                '--kit=api',
-                '--db=postgres',
-                '--auth-guard=session',
-                '--pkg=npm',
-                '--git-init=false',
-                '.',
+                'git',
+                '-C',
+                '.starter',
+                'fetch',
+                '--depth=1',
+                'https://github.com/adonisjs/starter-kits.git',
+                'efc5e3183fc6d4bd6fd1ae8e2fa2ba99dad0717f',
             );
+            run('git', '-C', '.starter', 'checkout', 'FETCH_HEAD', '--', 'api');
+            cpSync(join(dir, '.starter/api'), dir, { recursive: true });
+            write('.env', read('.env.example'));
+            run('npm', 'ci');
+            run('node', 'ace', 'generate:key');
         },
         async install({ next, frontend, run }) {
             await next('build');
