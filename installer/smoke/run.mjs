@@ -31,6 +31,21 @@ try {
     const steps = plan(dir, key);
     const manual = steps.filter((step) => step.manual).map((step) => step.label);
     for (const step of steps) assert(preview.includes(step.label), step.label);
+    // Run proposed adapter fixes alongside the release jobs until the next tags are available.
+    const candidate = process.env.HOST_CANDIDATE;
+    if (candidate) {
+        assert.match(candidate, /^[0-9a-f]{40}$/);
+        if (key === 'rails') {
+            const index = manual.findIndex((line) => line.includes('escalated-rails.git'));
+            assert.match(manual[index], /tag: 'v0.7.18'/);
+            manual[index] = manual[index].replace("tag: 'v0.7.18'", "ref: '" + candidate + "'");
+        } else {
+            assert(['dotnet', 'adonis'].includes(key));
+            const { build } = steps.find((s) => s.build);
+            build.clone.splice(build.clone.indexOf('--branch'), 2, '--revision=' + candidate);
+            build.commit = candidate;
+        }
+    }
     const commands = steps.filter((step) => !step.manual);
     async function next(command) {
         const step = commands.shift();

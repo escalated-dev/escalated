@@ -113,7 +113,7 @@ public class Host {
                 'gradle',
                 '--no-daemon',
                 'bootRun',
-                '--args=--server.port=0 --spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/host --spring.datasource.username=postgres --spring.datasource.password=smoke --escalated.enabled=true --escalated.broadcasting.enabled=true',
+                '--args=--server.port=0 --spring.mail.host=127.0.0.1 --spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/host --spring.datasource.username=postgres --spring.datasource.password=smoke --escalated.enabled=true --escalated.broadcasting.enabled=true',
             );
         },
     },

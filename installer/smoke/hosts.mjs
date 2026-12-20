@@ -90,7 +90,8 @@ export const hosts = {
                 .find((step) => step.argv?.[1] === 'require')
                 .argv[2].split(':')[1];
             demo(ctx, 'symfony', version);
-            process.env.DATABASE_URL = process.env.HOST_DB;
+            process.env.DATABASE_URL =
+                process.env.HOST_DB.replace('postgres://', 'postgresql://') + '?serverVersion=17.0.0&charset=utf8';
             const composer = JSON.parse(ctx.read('composer.json'));
             delete composer.require['escalated-dev/escalated-symfony'];
             delete composer.repositories;

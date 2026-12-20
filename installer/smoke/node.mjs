@@ -33,7 +33,7 @@ const { Module } = require('@nestjs/common');
 const { NestFactory } = require('@nestjs/core');
 const { TypeOrmModule } = require('@nestjs/typeorm');
 const { DataSource } = require('typeorm');
-const { EscalatedModule } = require('@escalated-dev/escalated-nestjs');
+const { EscalatedModule, Ticket } = require('@escalated-dev/escalated-nestjs');
 class Guard { canActivate() { return false; } }
 class Host {}
 Module({
@@ -48,7 +48,7 @@ Module({
 (async () => {
   const app = await NestFactory.createApplicationContext(Host, { logger: ['error'] });
   try {
-    await app.get(DataSource).query('SELECT reference FROM escalated_tickets LIMIT 1');
+    await app.get(DataSource).getRepository(Ticket).count();
   } finally {
     await app.close();
   }
