@@ -626,7 +626,8 @@ function dotnetSteps(ctx) {
         ...steps,
         frontend(ctx),
         manual(
-            'Register AddEscalated and MapEscalated in Program.cs. Review authorization, database provider and connection string.',
+            'Reference Microsoft.EntityFrameworkCore.Design 9.0.23 in the startup project and check that dotnet-ef 9 is installed. ' +
+                'Register AddEscalated and MapEscalated in Program.cs. Review authorization, database provider and connection string.',
         ),
         command('dotnet', 'ef', 'database', 'update', '--context', 'EscalatedDbContext'),
     ];
@@ -643,7 +644,8 @@ function springSteps(ctx) {
         ),
         frontend(ctx),
         manual(
-            'Configure authentication, review the database and enable escalated.enabled and escalated.ui.enabled before startup.',
+            'Provide a JavaMailSender bean or configure spring.mail.host with the mail starter. ' +
+                'Configure authentication, review the database and enable escalated.enabled and escalated.ui.enabled before startup.',
         ),
     ];
 }

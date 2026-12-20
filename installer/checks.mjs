@@ -277,6 +277,8 @@ const guides = {
         'NuGet.Config',
         'only from ./escalated-packages',
         'dotnet add package Escalated',
+        'Microsoft.EntityFrameworkCore.Design 9.0.23',
+        'dotnet-ef 9',
         'dotnet ef database update',
     ],
     spring: [
@@ -284,6 +286,8 @@ const guides = {
         'Verify commit effc3cf5bfe12855ad63b38cfad3b77e640b7d3d',
         'publishToMavenLocal',
         'dev.escalated:escalated-spring:0.2.17',
+        'JavaMailSender',
+        'spring.mail.host',
     ],
     django: ['escalated-django==0.8.5', 'INSTALLED_APPS', 'manage.py migrate escalated'],
     go: ['escalated-go@v0.2.18', 'migrations.Migrate'],

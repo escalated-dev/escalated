@@ -38,8 +38,8 @@ Use Node.js 22+ (24+ for AdonisJS) and the tools for your framework. Check the b
 | `wordpress` | The installer downloads the release ZIP to `escalated-packages/`, checks its pinned SHA-256 digest, then WP-CLI installs and activates it. For manual setup, download the ZIP in the preview, compare its digest, upload it through Plugins, activate it, then configure Escalated and WP-Cron. |
 | `nestjs` | Git and npm build the package. Configure TypeORM, application guards, the UI and recurring jobs. |
 | `adonis` | Git and npm build the package. Ace configures the adapter. Check authorization before migrating. |
-| `dotnet` | Git and the .NET SDK build the package. Without a NuGet.Config the installer creates one with [package source mapping](https://learn.microsoft.com/nuget/consume-packages/package-source-mapping), so `Escalated` comes only from `./escalated-packages` and other packages from nuget.org. An existing NuGet.Config must map `Escalated` only to the local source before the package is added. Map any other sources you use. Register services and endpoints, then review the EF Core update. |
-| `spring` | Git and the Gradle wrapper build into the local Maven cache. Add the dependency to Maven or Gradle and check database and UI settings before startup. |
+| `dotnet` | Git and the .NET SDK build the package. Without a NuGet.Config the installer creates one with [package source mapping](https://learn.microsoft.com/nuget/consume-packages/package-source-mapping), so `Escalated` comes only from `./escalated-packages` and other packages from nuget.org. An existing NuGet.Config must map `Escalated` only to the local source before the package is added. Map any other sources you use. Reference `Microsoft.EntityFrameworkCore.Design` 9.0.23 in the startup project and install `dotnet-ef` 9. Register services and endpoints, then review the EF Core update. |
+| `spring` | Git and the Gradle wrapper build into the local Maven cache. Add the dependency to Maven or Gradle. Provide a `JavaMailSender` bean or set `spring.mail.host` with the mail starter. Check database and UI settings before startup. |
 
 ## Local builds
 

@@ -36,7 +36,7 @@ jobs:
           - host: dotnet
             candidate: 9b72d6adc36e3a8e60068e4e8079b6c2e693f8eb
           - host: adonis
-            candidate: c077513943f52fb3157cc38e0969c88bec523932
+            candidate: 152bfe53ea9f63154329159c57427d3577d7f4d8
     services:
       postgres:
         image: ${{ contains(fromJSON('["nestjs","symfony","spring"]'), matrix.host) && 'postgres:17' || '' }}
