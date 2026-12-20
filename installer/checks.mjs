@@ -1,19 +1,28 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { symlinkSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { apply, detect, plan } from './escalated.mjs';
+import { launcherPin } from './pin.mjs';
 
 function project(t, files) {
     const dir = mkdtempSync(join(tmpdir(), 'escalated project '));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
-    for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
+    writeFiles(dir, files);
     return dir;
+}
+
+function writeFiles(dir, files) {
+    for (const [name, content] of Object.entries(files)) {
+        mkdirSync(dirname(join(dir, name)), { recursive: true });
+        writeFileSync(join(dir, name), content);
+    }
 }
 
 const examples = [
@@ -23,6 +32,17 @@ const examples = [
     ['django', 'manage.py', 'from django.core.management import execute_from_command_line'],
     ['django', 'pyproject.toml', '[project]\ndependencies = ["Django>=5.2"]'],
     ['django', 'pyproject.toml', '[tool.poetry.dependencies]\ndjango = "^5"'],
+    [
+        'django',
+        'pyproject.toml',
+        '[project]\nname = "support"\ndependencies = [\n  "psycopg[binary]>=3",\n  "Django[argon2] >=5.2",\n]',
+    ],
+    ['django', 'pyproject.toml', '[project.optional-dependencies]\nweb = ["django>=5.2"]'],
+    ['django', 'pyproject.toml', '[dependency-groups]\ndev = ["Django"]'],
+    ['django', 'pyproject.toml', '[tool.poetry.group.web.dependencies]\n"Django" = { version = "^5" }'],
+    ['django', 'requirements.txt', '--index-url https://pypi.org/simple\nDjango>=5.2  # web framework\n'],
+    ['django', 'requirements/base.txt', 'django==5.2.1\n'],
+    ['django', 'Pipfile', '[packages]\ndjango = "*"'],
     ['nestjs', 'package.json', '{"dependencies":{"@nestjs/core":"^11"}}'],
     ['adonis', 'package.json', '{"dependencies":{"@adonisjs/core":"^6"}}'],
     ['phoenix', 'mix.exs', '{:phoenix, "~> 1.7"}'],
@@ -57,6 +77,20 @@ test('leaves empty and unrelated projects alone', (t) => {
     );
 });
 
+test('detects Django only from a real dependency entry', (t) => {
+    for (const files of [
+        { 'pyproject.toml': '[project]\nname = "tools"\nkeywords = ["django"]\nclassifiers = ["Framework :: Django"]' },
+        { 'pyproject.toml': '[tool.isort]\nknown_third_party = ["django"]' },
+        { 'pyproject.toml': '[tool.mypy]\nplugins = ["mypy_django_plugin.main"]\n[tool.django-stubs]\ndjango = "x"' },
+        { 'pyproject.toml': '[project]\ndependencies = ["django-environ", "djangorestframework"]' },
+        { 'pyproject.toml': '[project]\n# dependencies = ["django"]\ndependencies = []' },
+        { 'requirements.txt': 'django-environ==0.11\n# django\n' },
+        { Pipfile: '[requires]\ndjango = "5"' },
+    ]) {
+        assert.deepEqual(detect(project(t, files)), [], JSON.stringify(files));
+    }
+});
+
 test('reports every match in mixed workspaces without guessing', (t) => {
     assert.deepEqual(
         detect(
@@ -88,7 +122,7 @@ test('Laravel previews the native setup once without touching the project', (t) 
         assert.equal(status, 0);
         assert.match(stdout, /Escalated/);
         assert.match(stdout, /Laravel/);
-        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:1\.9\.26/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.26/);
         assert.match(stdout, /php artisan escalated:install/);
         assert.match(stdout, /0\.12\.14/);
         assert.doesNotMatch(stdout, /php artisan migrate\b/);
@@ -105,9 +139,34 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
     const steps = plan(dir, 'laravel');
     assert.deepEqual(
         steps.filter((s) => s.argv?.[0] === 'composer').map((s) => s.argv),
-        [['composer', 'require', 'escalated-dev/escalated-laravel:1.9.26']],
+        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.26']],
     );
     assert.match(cli(dir).stdout, /SAML.*phpseclib 3/);
+});
+
+test('requires Composer packages with a caret range so hosts receive patches', (t) => {
+    const symfony = project(t, { 'composer.json': '{"require":{"symfony/framework-bundle":"^7"}}' });
+    const required = (dir, key) => plan(dir, key).find((s) => s.argv?.[1] === 'require').argv[2];
+    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.26');
+    assert.equal(required(symfony, 'symfony'), 'escalated-dev/escalated-symfony:^0.3.16');
+});
+
+test('passes caret version ranges to native commands unchanged', async (t) => {
+    const dir = project(t, {});
+    const windows = process.platform === 'win32';
+    if (windows) {
+        const code = "require('fs').writeFileSync('args.txt', process.argv.slice(1).join(' '))";
+        writeFileSync(join(dir, 'probe.cmd'), '@"' + process.execPath + '" -e "' + code + '" %*\r\n');
+    } else {
+        writeFileSync(join(dir, 'probe'), '#!/bin/sh\nprintf "%s " "$@" > args.txt\n', { mode: 0o755 });
+    }
+    const path = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH');
+    const saved = process.env[path];
+    process.env[path] = dir + delimiter + saved;
+    t.after(() => (process.env[path] = saved));
+    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.26'];
+    assert.ok(await apply([{ argv, label: argv.join(' ') }], dir, () => true));
+    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.26');
 });
 
 test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {
@@ -125,6 +184,46 @@ test('does not run the npm-only Laravel setup in a pnpm project', (t) => {
     const { stdout } = cli(project(t, { ...laravel, 'pnpm-lock.yaml': '' }));
     assert.match(stdout, /pnpm add @escalated-dev\/escalated@0\.12\.15/);
     assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
+});
+
+function workspace(t, root, app) {
+    const dir = project(t, root);
+    mkdirSync(join(dir, '.git'));
+    writeFiles(join(dir, 'apps', 'support'), app);
+    return join(dir, 'apps', 'support');
+}
+
+test('uses the package manager of the workspace root in a monorepo', (t) => {
+    for (const [root, pm] of [
+        [{ 'pnpm-workspace.yaml': 'packages:\n  - apps/*\n' }, 'pnpm'],
+        [{ 'package.json': '{"private":true}', 'pnpm-lock.yaml': '' }, 'pnpm'],
+        [{ 'package.json': '{"private":true,"workspaces":["apps/*"]}', 'yarn.lock': '' }, 'yarn'],
+        [{ 'package.json': '{"private":true,"packageManager":"yarn@4.5.0"}' }, 'yarn'],
+        [{ 'package.json': '{"private":true}', 'bun.lock': '' }, 'bun'],
+    ]) {
+        const { stdout, status } = cli(workspace(t, root, laravel));
+        assert.equal(status, 0);
+        assert.match(stdout, new RegExp(pm + ' add @escalated-dev/escalated@0\\.12\\.15'), JSON.stringify(root));
+        assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/, JSON.stringify(root));
+    }
+    const nest = workspace(
+        t,
+        { 'pnpm-workspace.yaml': '' },
+        { 'package.json': '{"dependencies":{"@nestjs/core":"*"}}' },
+    );
+    assert.match(cli(nest).stdout, /pnpm add \.\/escalated-packages\/escalated-dev-escalated-nestjs-/);
+});
+
+test('prefers the application lockfile and stays inside the repository', (t) => {
+    const own = workspace(t, { 'pnpm-lock.yaml': '' }, { ...laravel, 'yarn.lock': '' });
+    assert.match(cli(own).stdout, /yarn add @escalated-dev\/escalated/);
+    const outer = project(t, { 'yarn.lock': '' });
+    writeFiles(join(outer, 'repo'), laravel);
+    mkdirSync(join(outer, 'repo', '.git'));
+    assert.match(cli(join(outer, 'repo')).stdout, /php artisan escalated:install\r?\n/);
+    const loose = project(t, { 'pnpm-lock.yaml': '' });
+    writeFiles(join(loose, 'app'), laravel);
+    assert.match(cli(join(loose, 'app')).stdout, /php artisan escalated:install\r?\n/);
 });
 
 test('asks before each action and stops on refusal or failure', async () => {
@@ -176,6 +275,7 @@ const guides = {
         'Verify commit 8fbc230f8756a2c6893b06fb945d4083da4fd396',
         'dotnet pack',
         'NuGet.Config',
+        'only from ./escalated-packages',
         'dotnet add package Escalated',
         'dotnet ef database update',
     ],
@@ -196,12 +296,17 @@ const guides = {
     ],
     symfony: [
         'escalated-symfony.git',
-        'escalated-symfony:0.3.16',
+        'escalated-symfony:^0.3.16',
         'config/routes/escalated.yaml',
         'doctrine:migrations:migrate',
     ],
     phoenix: ['v0.3.2', 'mix deps.get', 'mix ecto.migrate'],
-    wordpress: ['v1.6.17/escalated.zip', 'wp plugin activate escalated'],
+    wordpress: [
+        'v1.6.17/escalated.zip',
+        'SHA-256 bbce9d0035ecf0ad691f2836e662e62e211f3b5f22859509880e0c4a5c2f7814',
+        'wp plugin install ./escalated-packages/escalated-wordpress-1.6.17.zip',
+        'wp plugin activate escalated',
+    ],
 };
 
 for (const [key, phrases] of Object.entries(guides)) {
@@ -254,9 +359,120 @@ test('respects an existing backend dependency and UI', (t) => {
     assert.doesNotMatch(cli(dir).stdout, /git clone|npm install/);
 });
 
-test('refuses conflicting package managers before running anything', (t) => {
-    const dir = project(t, { ...laravel, 'yarn.lock': '', 'bun.lock': '' });
+test('blocks only the JavaScript step when lockfiles conflict', (t) => {
+    const stray = { 'yarn.lock': '', 'bun.lock': '' };
+    const { stdout, status } = cli(project(t, { ...laravel, ...stray }));
+    assert.equal(status, 0);
+    assert.match(stdout, /composer require escalated-dev\/escalated-laravel/);
+    assert.match(stdout, /Check: Resolve conflicting lockfiles.*@escalated-dev\/escalated@0\.12\.15/);
+    assert.match(stdout, /php artisan escalated:install --config/);
+    assert.doesNotMatch(stdout, /(npm|pnpm|yarn|bun) (add|install) /);
+    assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
+    const go = cli(project(t, { 'go.mod': 'module example.test/support', 'package.json': '{}', ...stray }));
+    assert.equal(go.status, 0);
+    assert.match(go.stdout, /go get github\.com\/escalated-dev\/escalated-go/);
+});
+
+test('refuses conflicting package managers for JavaScript backends', (t) => {
+    const dir = project(t, {
+        'package.json': '{"dependencies":{"@nestjs/core":"*"}}',
+        'yarn.lock': '',
+        'bun.lock': '',
+    });
     assert.match(cli(dir).stderr, /conflicting lockfiles/);
+});
+
+const dotnet = { 'Support.csproj': '<Project Sdk="Microsoft.NET.Sdk.Web"/>' };
+const mapped = `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <!-- <add key="other" value="https://example.test/v3/index.json" /> -->
+    <add value='.\\escalated-packages\\' key='local' />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+    <packageSource key='local'>
+      <package pattern="escalated" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>`;
+
+function dotnetActions(dir) {
+    return plan(dir, 'dotnet').filter((s) => !s.manual || s.check);
+}
+
+test('maps the .NET package to the local build in a new NuGet.Config', async (t) => {
+    const dir = project(t, dotnet);
+    const steps = dotnetActions(dir);
+    assert.deepEqual(
+        steps.map((s) => (s.build ? 'build' : s.write ? 'write ' + s.write.file : s.argv.slice(0, 3).join(' '))),
+        ['build', 'write NuGet.Config', 'dotnet add package', 'dotnet ef database'],
+    );
+    assert.ok(await apply([steps[1]], dir, () => true));
+    const config = readFileSync(join(dir, 'NuGet.Config'), 'utf8');
+    assert.match(config, /<packageSourceMapping>/);
+    assert.match(config, /<package pattern="Escalated" \/>/);
+    assert.ok(!dotnetActions(dir).some((s) => s.write || s.check), 'The written config should satisfy the check');
+    await assert.rejects(
+        apply([steps[1]], dir, () => true),
+        /overwrite/,
+    );
+});
+
+test('requires source mapping in an existing NuGet.Config before adding the .NET package', async (t) => {
+    const unmapped =
+        '<configuration><packageSources><add key="local" value="./escalated-packages" /></packageSources></configuration>';
+    const both = mapped.replace('<package pattern="*" />', '<package pattern="*" /><package pattern="Escalated" />');
+    for (const config of [unmapped, both]) {
+        const dir = project(t, { ...dotnet, 'nuget.config': config });
+        const steps = plan(dir, 'dotnet').filter((s) => !s.build);
+        assert.match(steps.find((s) => s.check).label, /packageSourceMapping/);
+        const ran = [];
+        await assert.rejects(
+            apply(
+                steps,
+                dir,
+                () => true,
+                (argv) => ran.push(argv.join(' ')),
+            ),
+            /NuGet.Config/,
+        );
+        assert.deepEqual(ran, []);
+    }
+    const dir = project(t, { ...dotnet, 'NuGet.Config': mapped });
+    assert.ok(!dotnetActions(dir).some((s) => s.write || s.check));
+    assert.ok(dotnetActions(dir).some((s) => s.argv?.join(' ') === 'dotnet add package Escalated --version 0.2.18'));
+});
+
+async function serve(t, body) {
+    const server = createServer((req, res) => res.end(body));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+    return 'http://127.0.0.1:' + server.address().port + '/escalated.zip';
+}
+
+test('verifies the pinned WordPress release digest before installing', async (t) => {
+    const dir = project(t, { 'wp-config.php': '<?php exit;' });
+    const steps = plan(dir, 'wordpress');
+    const download = steps.find((s) => s.download);
+    assert.match(download.download.sha256, /^[0-9a-f]{64}$/);
+    const install = steps.find((s) => s.argv?.[1] === 'plugin' && s.argv[2] === 'install');
+    assert.equal(install.argv[3], download.download.output);
+    assert.ok(steps.indexOf(download) < steps.indexOf(install));
+
+    const body = Buffer.from('release archive');
+    const url = await serve(t, body);
+    const output = './escalated-packages/escalated-wordpress-test.zip';
+    const wrong = { download: { url, output, sha256: '0'.repeat(64) }, label: 'download' };
+    await assert.rejects(
+        apply([wrong], dir, () => true),
+        /checksum/i,
+    );
+    assert.ok(!existsSync(join(dir, output)));
+    const sha256 = createHash('sha256').update(body).digest('hex');
+    assert.ok(await apply([{ download: { url, output, sha256 }, label: 'download' }], dir, () => true));
+    assert.deepEqual(readFileSync(join(dir, output)), body);
 });
 
 test('does not repeat Laravel setup or install new packages on a configured app', (t) => {
@@ -286,17 +502,33 @@ test('keeps an existing package if the local build is repeated', async (t) => {
     assert.equal(readFileSync(join(dir, step.build.output), 'utf8'), 'build');
 });
 
+const git = (...args) => execFileSync('git', args, { cwd: dirname(entry) });
+
+test('both launchers fetch the installer from the same merged commit with its digest', () => {
+    const [sh, ps1] = ['sh', 'ps1'].map((ext) =>
+        launcherPin(readFileSync(new URL('../install.' + ext, import.meta.url), 'utf8')),
+    );
+    assert.deepEqual(sh, ps1);
+    assert.match(sh.url, /^https:\/\/raw\.githubusercontent\.com\/escalated-dev\/escalated\/[0-9a-f]{40}\//);
+    let blob;
+    try {
+        blob = git('cat-file', 'blob', sh.commit + ':installer/escalated.mjs');
+    } catch {
+        assert.fail('Fetch the full history (git fetch --unshallow) to check the pinned commit ' + sh.commit);
+    }
+    assert.equal(createHash('sha256').update(blob).digest('hex'), sh.digest, 'Run node installer/pin.mjs');
+    git('merge-base', '--is-ancestor', sh.commit, 'HEAD');
+});
+
 for (const ext of ['ps1', 'sh']) {
     test('install.' + ext + ' verifies the installer and forwards preview options', (t) => {
         const dir = project(t, laravel);
         const launcher = readFileSync(new URL('../install.' + ext, import.meta.url), 'utf8');
-        const hash = createHash('sha256').update(readFileSync(entry)).digest('hex');
-        assert.ok(launcher.includes(hash), 'Refresh the installer digest in both launchers');
-        assert.ok(
-            launcher.includes('https://raw.githubusercontent.com/escalated-dev/escalated/main/installer/escalated.mjs'),
-        );
+        const { commit, digest: hash } = launcherPin(launcher);
         if (ext !== (process.platform === 'win32' ? 'ps1' : 'sh')) return;
-        const env = { ...process.env, FIXTURE: entry };
+        const fixture = join(project(t, {}), 'escalated.mjs');
+        writeFileSync(fixture, git('cat-file', 'blob', commit + ':installer/escalated.mjs'));
+        const env = { ...process.env, FIXTURE: fixture };
         const run = (text) =>
             ext === 'ps1'
                 ? spawnSync(
@@ -346,7 +578,11 @@ test('explains how to finish the Laravel UI and scheduling in both installation 
 
 test('checks the package-manager declaration without passing project values to a shell', (t) => {
     const dir = project(t, { ...laravel, 'package.json': '{"packageManager":"yarn;echo@1"}' });
-    assert.match(cli(dir).stderr, /unsupported packageManager/);
+    const { stdout } = cli(dir);
+    assert.match(stdout, /Check: Resolve conflicting lockfiles or an unsupported packageManager/);
+    assert.ok(plan(dir, 'laravel').every((s) => !s.argv?.some((arg) => arg.includes('yarn'))));
+    const nest = project(t, { 'package.json': '{"packageManager":"yarn;echo@1","dependencies":{"@nestjs/core":"*"}}' });
+    assert.match(cli(nest).stderr, /unsupported packageManager/);
 });
 
 test('shows an Adonis runtime requirement before building', (t) => {

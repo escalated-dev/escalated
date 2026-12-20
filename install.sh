@@ -5,7 +5,8 @@ install_escalated() (
     command -v node >/dev/null || { echo 'Escalated requires Node.js 22+.' >&2; exit 1; }
     node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)' ||
         { echo 'Escalated requires Node.js 22+.' >&2; exit 1; }
-    url='https://raw.githubusercontent.com/escalated-dev/escalated/main/installer/escalated.mjs'
+    # A fixed commit keeps the file behind the digest unchanged. Update both with installer/pin.mjs.
+    url='https://raw.githubusercontent.com/escalated-dev/escalated/08955655ae4316ead40dcf6f305b38e3ac638488/installer/escalated.mjs'
     expected='e8c0ae5d912635ed86ec2fbf74862deeb561e778140d4d26ce9ddcc8ef33b419'
     dir=$(mktemp -d)
     file="$dir/escalated.mjs"

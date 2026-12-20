@@ -6,7 +6,8 @@
         throw 'Escalated requires Node.js 22+.'
     }
 
-    $url = 'https://raw.githubusercontent.com/escalated-dev/escalated/main/installer/escalated.mjs'
+    # A fixed commit keeps the file behind the digest unchanged. Update both with installer/pin.mjs.
+    $url = 'https://raw.githubusercontent.com/escalated-dev/escalated/08955655ae4316ead40dcf6f305b38e3ac638488/installer/escalated.mjs'
     $expected = 'e8c0ae5d912635ed86ec2fbf74862deeb561e778140d4d26ce9ddcc8ef33b419'
     $file = Join-Path ([IO.Path]::GetTempPath()) ("escalated-" + [guid]::NewGuid() + ".mjs")
     try {

@@ -10,9 +10,11 @@ import {
     realpathSync,
     rmSync,
     statSync,
+    writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
@@ -41,6 +43,106 @@ function json(dir, name) {
     throw new Error('Invalid ' + name + '. Fix the manifest before installing.');
 }
 
+// A small TOML reader for dependency tables. It is not a general TOML parser.
+function tomlTables(text) {
+    let clean = '';
+    let quote = '';
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quote) {
+            if (c === '\\' && quote === '"') clean += c + (text[++i] ?? '');
+            else {
+                if (c === quote || c === '\n') quote = '';
+                clean += c;
+            }
+        } else if (c === '#') {
+            while (i + 1 < text.length && text[i + 1] !== '\n') i++;
+        } else {
+            if (c === '"' || c === "'") quote = c;
+            clean += c;
+        }
+    }
+    const tables = [];
+    let name = '';
+    let body = [];
+    for (const line of clean.split(/\r?\n/)) {
+        const header = line.match(/^\s*\[\[?([^\[\]]+)\]\]?\s*$/);
+        if (!header) {
+            body.push(line);
+            continue;
+        }
+        tables.push([name, body.join('\n')]);
+        name = header[1]
+            .split('.')
+            .map((part) => part.trim().replace(/^["']|["']$/g, ''))
+            .join('.')
+            .toLowerCase();
+        body = [];
+    }
+    tables.push([name, body.join('\n')]);
+    return tables;
+}
+
+function tomlArray(body, key) {
+    const start = new RegExp('^[ \\t]*["\']?' + key + '["\']?[ \\t]*=[ \\t]*\\[', 'm').exec(body);
+    if (!start) return '';
+    let depth = 1;
+    let quote = '';
+    for (let i = start.index + start[0].length; i < body.length; i++) {
+        const c = body[i];
+        if (quote) {
+            if (c === '\\' && quote === '"') i++;
+            else if (c === quote) quote = '';
+        } else if (c === '"' || c === "'") quote = c;
+        else if (c === '[') depth++;
+        else if (c === ']' && --depth === 0) return body.slice(start.index + start[0].length, i);
+    }
+    return '';
+}
+
+const tomlStrings = (text) => [...text.matchAll(/"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'/g)].map((m) => m[1] ?? m[2]);
+const tomlKeys = (body) => [...body.matchAll(/^[ \t]*["']?([A-Za-z0-9][\w.-]*)["']?[ \t]*=/gm)].map((m) => m[1]);
+const packageName = (spec) =>
+    spec
+        .trim()
+        .match(/^[A-Za-z0-9][\w.-]*/)?.[0]
+        .toLowerCase()
+        .replace(/[-_.]+/g, '-');
+
+function pythonDependencies(dir, files) {
+    const names = [];
+    for (const [table, body] of files.has('pyproject.toml') ? tomlTables(read(dir, 'pyproject.toml')) : []) {
+        if (table === 'project') names.push(...tomlStrings(tomlArray(body, 'dependencies')).map(packageName));
+        else if (table === 'project.optional-dependencies' || table === 'dependency-groups') {
+            names.push(...tomlStrings(body).map(packageName));
+        } else if (/^tool\.poetry\.(?:dependencies|dev-dependencies|group\.[^.]+\.dependencies)$/.test(table)) {
+            names.push(...tomlKeys(body).map(packageName));
+        } else {
+            const nested = table.match(/^tool\.poetry\.(?:dependencies|group\.[^.]+\.dependencies)\.([^.]+)$/);
+            if (nested) names.push(packageName(nested[1]));
+        }
+    }
+    for (const [table, body] of files.has('Pipfile') ? tomlTables(read(dir, 'Pipfile')) : []) {
+        if (table === 'packages' || table === 'dev-packages') names.push(...tomlKeys(body).map(packageName));
+    }
+    const requirements = (folder, list) =>
+        [...list].filter(
+            (name) => /^requirements[\w.-]*\.(?:txt|in)$/i.test(name) || (folder && /\.(?:txt|in)$/i.test(name)),
+        );
+    const sources = requirements('', files).map((name) => [dir, name]);
+    const nested = join(dir, 'requirements');
+    if (existsSync(nested) && statSync(nested).isDirectory()) {
+        sources.push(...requirements('requirements', filesIn(nested)).map((name) => [nested, name]));
+    }
+    for (const [folder, name] of sources) {
+        for (const line of read(folder, name).split(/\r?\n/)) {
+            const spec = line.replace(/(?:^|\s)#.*/, '');
+            if (!/^\s*-/.test(spec)) names.push(packageName(spec));
+        }
+    }
+    return new Set(names.filter(Boolean));
+}
+
 export function detect(dir) {
     const files = filesIn(dir);
     const text = (name) => (files.has(name) ? read(dir, name) : '');
@@ -48,13 +150,12 @@ export function detect(dir) {
     const php = manifest('composer.json').require ?? {};
     const pkg = manifest('package.json');
     const js = { ...pkg.dependencies, ...pkg.devDependencies };
-    const toml = text('pyproject.toml').replace(/#.*/g, '');
     const gradle = text('build.gradle') + '\n' + text('build.gradle.kts');
     const matches = {
         laravel: 'laravel/framework' in Object(php),
         symfony: 'symfony/framework-bundle' in Object(php),
         rails: /^\s*gem\s*(?:\(\s*)?['"]rails['"]/m.test(text('Gemfile')),
-        django: files.has('manage.py') || /(?:^\s*django\s*=|['"]django(?:['"\s<>=!~;\[]))/im.test(toml),
+        django: files.has('manage.py') || pythonDependencies(dir, files).has('django'),
         nestjs: '@nestjs/core' in js,
         adonis: '@adonisjs/core' in js,
         phoenix: /\{\s*:phoenix\s*,/.test(text('mix.exs').replace(/#.*/g, '')),
@@ -97,20 +198,56 @@ function logo() {
     return [top, base, top + '     Escalated', base + '    Project installer'].join('\n');
 }
 
-function manager(files, pkg) {
-    const signatures = {
-        npm: ['package-lock.json', 'npm-shrinkwrap.json'],
-        pnpm: ['pnpm-lock.yaml'],
-        yarn: ['yarn.lock'],
-        bun: ['bun.lock', 'bun.lockb'],
-    };
+const signatures = {
+    npm: ['package-lock.json', 'npm-shrinkwrap.json'],
+    pnpm: ['pnpm-lock.yaml', 'pnpm-workspace.yaml'],
+    yarn: ['yarn.lock'],
+    bun: ['bun.lock', 'bun.lockb'],
+};
+
+function managerIn(files, pkg, where) {
     const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
-    const declared = pkg.packageManager?.split('@')[0];
+    const declared = pkg.packageManager === undefined ? undefined : String(pkg.packageManager).split('@')[0];
     if (declared && !found.includes(declared)) found.push(declared);
     if (found.length > 1 || (declared && !Object.hasOwn(signatures, declared))) {
-        throw new Error('Resolve conflicting lockfiles or an unsupported packageManager in package.json.');
+        throw new Error(
+            'Resolve conflicting lockfiles or an unsupported packageManager in ' + join(where, 'package.json') + '.',
+        );
     }
-    return found[0] ?? 'npm';
+    return found[0];
+}
+
+// Workspace members usually have no lockfile. Look up to the repository root, never outside it.
+function manager(dir, files, pkg) {
+    const own = managerIn(files, pkg, '.');
+    if (own) return own;
+    const home = homedir();
+    const parents = [];
+    for (let here = dir; !existsSync(join(here, '.git'));) {
+        const parent = dirname(here);
+        if (parent === here || parent === home) return 'npm';
+        parents.push((here = parent));
+    }
+    for (const parent of parents) {
+        let names;
+        try {
+            names = filesIn(parent);
+        } catch {
+            return 'npm';
+        }
+        const where = relative(dir, parent);
+        let root = {};
+        if (names.has('package.json')) {
+            try {
+                root = json(parent, 'package.json');
+            } catch {
+                throw new Error('Fix the invalid ' + join(where, 'package.json') + ' in the workspace.');
+            }
+        }
+        const found = managerIn(names, root, where);
+        if (found) return found;
+    }
+    return 'npm';
 }
 
 function command(...argv) {
@@ -126,6 +263,9 @@ function frontend(ctx) {
         return manual('In the Vue app, install ' + ui + '@' + uiVersion + ' and register the Inertia pages.');
     }
     if (ctx.deps[ui]) return manual('Verify that the existing ' + ui + ' is ' + minimumUiVersion + ' or later.');
+    if (ctx.pmProblem) {
+        return manual(ctx.pmProblem + ' Then add ' + ui + '@' + uiVersion + ' with the project package manager.');
+    }
     return command(ctx.pm, ctx.pm === 'npm' ? 'install' : 'add', ui + '@' + uiVersion);
 }
 
@@ -134,7 +274,8 @@ function laravelSteps(ctx) {
     if (!files.has('artisan')) throw new Error('Run from the Laravel application root containing artisan.');
     const backend = 'escalated-dev/escalated-laravel';
     const steps = [];
-    if (!json(dir, 'composer.json').require?.[backend]) steps.push(command('composer', 'require', backend + ':1.9.26'));
+    if (!json(dir, 'composer.json').require?.[backend])
+        steps.push(command('composer', 'require', backend + ':^1.9.26'));
     else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
@@ -181,7 +322,7 @@ function symfonySteps(ctx) {
             }
             steps.push(command('composer', 'config', 'repositories.escalated-symfony', 'vcs', repo));
         }
-        steps.push(command('composer', 'require', key + ':0.3.16'));
+        steps.push(command('composer', 'require', key + ':^0.3.16'));
     }
     return [
         ...steps,
@@ -243,13 +384,28 @@ function djangoSteps(ctx) {
     ];
 }
 
+const wordpressRelease = ['1.6.17', 'bbce9d0035ecf0ad691f2836e662e62e211f3b5f22859509880e0c4a5c2f7814'];
+
 function wordpressSteps(ctx) {
-    const url = 'https://github.com/escalated-dev/escalated-wordpress/releases/download/v1.6.17/escalated.zip';
+    const [version, sha256] = wordpressRelease;
+    const url = 'https://github.com/escalated-dev/escalated-wordpress/releases/download/v' + version + '/escalated.zip';
+    const output = './' + packages + '/escalated-wordpress-' + version + '.zip';
     const steps = existsSync(join(ctx.dir, 'wp-content/plugins/escalated'))
         ? [manual('Review the existing Escalated plugin version and activation status.')]
         : [
-              manual('Back up the site. Without WP-CLI, upload the following ZIP in Plugins and activate it manually.'),
-              command('wp', 'plugin', 'install', url),
+              manual('Back up the site.'),
+              {
+                  label:
+                      'Download ' +
+                      url +
+                      '\n   Verify SHA-256 ' +
+                      sha256 +
+                      '\n   Save ' +
+                      output +
+                      '. Without WP-CLI, upload this ZIP in Plugins and activate it manually.',
+                  download: { url, sha256, output },
+              },
+              command('wp', 'plugin', 'install', output),
               command('wp', 'plugin', 'activate', 'escalated'),
           ];
     return [
@@ -296,14 +452,33 @@ function buildStep(key, commands, artifact) {
     return { label, build: { clone, commit, commands, artifact, output } };
 }
 
-async function buildPackage({ clone, commit, commands, artifact, output }, dir, run) {
-    if (output) {
-        const folder = join(dir, packages);
-        if (existsSync(folder) && !lstatSync(folder).isDirectory())
-            throw new Error('Expected a local directory at ' + packages);
-        if (existsSync(join(dir, output)))
-            throw new Error('Refusing to overwrite ' + output + '. Review the existing package.');
+function checkOutput(dir, output) {
+    const folder = join(dir, packages);
+    if (existsSync(folder) && !lstatSync(folder).isDirectory())
+        throw new Error('Expected a local directory at ' + packages);
+    if (existsSync(join(dir, output)))
+        throw new Error('Refusing to overwrite ' + output + '. Review the existing package.');
+}
+
+async function downloadPackage({ url, sha256, output }, dir) {
+    checkOutput(dir, output);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Download failed with HTTP ' + response.status + '. Nothing was saved.');
+    const body = Buffer.from(await response.arrayBuffer());
+    if (createHash('sha256').update(body).digest('hex') !== sha256) {
+        throw new Error('Checksum mismatch for ' + basename(output) + '. Nothing was saved.');
     }
+    mkdirSync(join(dir, packages), { recursive: true });
+    writeFileSync(join(dir, output), body, { flag: 'wx' });
+}
+
+function writeProjectFile({ file, content }, dir) {
+    if (existsSync(join(dir, file))) throw new Error('Refusing to overwrite ' + file + '. Review the existing file.');
+    writeFileSync(join(dir, file), content, { flag: 'wx' });
+}
+
+async function buildPackage({ clone, commit, commands, artifact, output }, dir, run) {
+    if (output) checkOutput(dir, output);
     const temp = mkdtempSync(join(tmpdir(), 'escalated-build-'));
     try {
         await run(clone, temp);
@@ -352,6 +527,55 @@ function nodeSteps(ctx, key) {
     ];
 }
 
+const nugetConfig = `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+    <add key="escalated" value="./${packages}" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+    <packageSource key="escalated">
+      <package pattern="Escalated" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+`;
+
+// True when every source that claims the exact Escalated ID is the local build folder.
+function nugetMapsEscalated(text) {
+    const xml = text.replace(/<!--[\s\S]*?-->/g, ' ');
+    const attributes = (tag) =>
+        Object.fromEntries(
+            [...tag.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((m) => [
+                m[1].toLowerCase(),
+                m[2] ?? m[3],
+            ]),
+        );
+    const section = (name) =>
+        xml.match(new RegExp('<' + name + '\\b[^>]*>([\\s\\S]*?)</' + name + '\\s*>', 'i'))?.[1] ?? '';
+    const local = new Set(
+        [...section('packageSources').matchAll(/<add\b[^>]*>/gi)]
+            .map((m) => attributes(m[0]))
+            .filter((a) => new RegExp('^(?:\\.[\\\\/])?' + packages + '[\\\\/]?$', 'i').test(a.value ?? ''))
+            .map((a) => a.key?.toLowerCase()),
+    );
+    const owners = [
+        ...section('packageSourceMapping')
+            .replace(/<packageSource\b[^>]*\/>/gi, '')
+            .matchAll(/<packageSource\b([^>]*)>([\s\S]*?)<\/packageSource\s*>/gi),
+    ]
+        .filter(([, , body]) =>
+            [...body.matchAll(/<package\b[^>]*>/gi)].some(
+                (p) => attributes(p[0]).pattern?.toLowerCase() === 'escalated',
+            ),
+        )
+        .map(([, tag]) => attributes(tag).key?.toLowerCase());
+    return owners.length > 0 && owners.every((key) => local.has(key));
+}
+
 function dotnetSteps(ctx) {
     const projects = [...ctx.files].filter((name) => /\.csproj$/i.test(name));
     if (projects.length !== 1) throw new Error('Run from a directory with a single .csproj.');
@@ -364,11 +588,39 @@ function dotnetSteps(ctx) {
                 [['dotnet', 'pack', 'src/Escalated/Escalated.csproj', '-c', 'Release', '-o', 'packages']],
                 'packages/Escalated.' + version + '.nupkg',
             ),
-            manual(
-                'Add ./escalated-packages to packageSources in the project NuGet.Config. Keep nuget.org for dependencies.',
-            ),
-            command('dotnet', 'add', 'package', 'Escalated', '--version', version),
         );
+        // The Escalated ID is not reserved on nuget.org, so restore must never look for it there.
+        const configs = [...ctx.files].filter((name) => /^nuget\.config$/i.test(name));
+        if (configs.length > 1) throw new Error('Keep a single NuGet.Config in the project directory.');
+        if (!configs.length) {
+            steps.push({
+                label:
+                    'Create NuGet.Config so restore takes the Escalated package only from ./' +
+                    packages +
+                    ' and other packages from nuget.org. Map any other package sources you use.',
+                write: { file: 'NuGet.Config', content: nugetConfig },
+            });
+        } else if (!nugetMapsEscalated(read(ctx.dir, configs[0]))) {
+            steps.push({
+                ...manual(
+                    'In ' +
+                        configs[0] +
+                        ' add <add key="escalated" value="./' +
+                        packages +
+                        '" /> to packageSources and <packageSource key="escalated"><package pattern="Escalated" /></packageSource> to packageSourceMapping, so restore takes the Escalated package only from ./' +
+                        packages +
+                        '. Map your other sources too, for example nuget.org to *.',
+                ),
+                check(dir) {
+                    if (!nugetMapsEscalated(read(dir, configs[0]))) {
+                        throw new Error(
+                            'Map the Escalated package only to ./' + packages + ' in NuGet.Config before adding it.',
+                        );
+                    }
+                },
+            });
+        }
+        steps.push(command('dotnet', 'add', 'package', 'Escalated', '--version', version));
     }
     return [
         ...steps,
@@ -400,7 +652,14 @@ export function plan(dir, framework) {
     const files = filesIn(dir);
     const pkg = files.has('package.json') ? json(dir, 'package.json') : {};
     if (framework === 'wordpress') return wordpressSteps({ dir });
-    const ctx = { dir, files, pm: manager(files, pkg), deps: { ...pkg.dependencies, ...pkg.devDependencies } };
+    const ctx = { dir, files, deps: { ...pkg.dependencies, ...pkg.devDependencies } };
+    try {
+        ctx.pm = manager(dir, files, pkg);
+    } catch (error) {
+        // JavaScript backends need the package manager. Elsewhere only the UI step waits for a fix.
+        if (framework === 'nestjs' || framework === 'adonis') throw error;
+        ctx.pmProblem = error.message;
+    }
     if (framework === 'nestjs' || framework === 'adonis') return nodeSteps(ctx, framework);
     if (framework === 'dotnet') return dotnetSteps(ctx);
     if (framework === 'spring') return springSteps(ctx);
@@ -437,12 +696,19 @@ export function plan(dir, framework) {
 
 function execute(argv, dir, capture = false) {
     // Windows package managers use .cmd and .bat shims. Only fixed command tokens may reach cmd.exe.
-    if (!argv.every((arg) => /^[a-zA-Z0-9@_./:=+-]+$/.test(arg))) throw new Error('Invalid command argument.');
+    if (!argv.every((arg) => /^[a-zA-Z0-9@_./:=+^-]+$/.test(arg))) throw new Error('Invalid command argument.');
     const windows = process.platform === 'win32';
+    // cmd.exe drops a caret outside quotes, and again inside batch shims, so quote version ranges.
+    const line = argv.map((arg) => (arg.includes('^') ? '"' + arg + '"' : arg)).join(' ');
     const result = spawnSync(
         windows ? 'cmd.exe' : argv[0],
-        windows ? ['/d', '/s', '/c', argv.join(' ')] : argv.slice(1),
-        { cwd: dir, encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit' },
+        windows ? ['/d', '/s', '/c', '"' + line + '"'] : argv.slice(1),
+        {
+            cwd: dir,
+            encoding: 'utf8',
+            stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
+            windowsVerbatimArguments: windows,
+        },
     );
     if (result.error || result.status !== 0) {
         throw new Error(argv[0] + ' failed. Check the output and prerequisites before continuing.');
@@ -464,7 +730,10 @@ export async function apply(steps, dir, ask = confirm, run = execute) {
         const prompt = step.manual ? 'Completed this step? ' : 'Run this step? ';
         if (!(await ask(prompt + step.label))) return false;
         if (step.build) await buildPackage(step.build, dir, run);
-        else if (!step.manual) await run(step.argv, dir);
+        else if (step.download) await downloadPackage(step.download, dir);
+        else if (step.write) writeProjectFile(step.write, dir);
+        else if (step.manual) step.check?.(dir);
+        else await run(step.argv, dir);
     }
     return true;
 }
