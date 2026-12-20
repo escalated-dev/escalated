@@ -77,6 +77,7 @@ export const hosts = {
             );
         },
         async install({ next, run }) {
+            await next('download');
             await next('wp plugin install');
             await next('wp plugin activate');
             run('wp', 'plugin', 'is-active', 'escalated');
@@ -88,7 +89,8 @@ export const hosts = {
             ctx.write('composer.json', '{"require":{"symfony/framework-bundle":"^7.0"}}');
             const version = plan(ctx.dir, 'symfony')
                 .find((step) => step.argv?.[1] === 'require')
-                .argv[2].split(':')[1];
+                .argv[2].split(':')[1]
+                .replace(/^\^/, '');
             demo(ctx, 'symfony', version);
             process.env.DATABASE_URL =
                 process.env.HOST_DB.replace('postgres://', 'postgresql://') + '?serverVersion=17.0.0&charset=utf8';

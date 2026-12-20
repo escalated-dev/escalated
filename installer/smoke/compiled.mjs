@@ -36,10 +36,7 @@ func main() {
         },
         async install({ run, write, next, frontend }) {
             await next('build');
-            write(
-                'NuGet.Config',
-                '<configuration><packageSources><add key="local" value="./escalated-packages" /></packageSources></configuration>',
-            );
+            await next('write NuGet.Config');
             await next('dotnet add package Escalated');
             await frontend();
             run('dotnet', 'add', 'package', 'Microsoft.EntityFrameworkCore.Design', '--version', '9.0.23');

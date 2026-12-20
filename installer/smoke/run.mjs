@@ -42,7 +42,9 @@ try {
         } else {
             assert(['dotnet', 'adonis'].includes(key));
             const { build } = steps.find((s) => s.build);
-            build.clone.splice(build.clone.indexOf('--branch'), 2, '--revision=' + candidate);
+            const branch = build.clone.indexOf('--branch');
+            assert(branch >= 0, 'Expected a tagged release clone');
+            build.clone.splice(branch, 2, '--revision=' + candidate);
             build.commit = candidate;
         }
     }
@@ -50,7 +52,13 @@ try {
     async function next(command) {
         const step = commands.shift();
         assert(step, 'Missing installation step ' + command);
-        const actual = step.build ? 'build' : step.argv.join(' ');
+        const actual = step.build
+            ? 'build'
+            : step.download
+              ? 'download'
+              : step.write
+                ? 'write ' + step.write.file
+                : step.argv.join(' ');
         assert(actual === command || actual.startsWith(command + ' '), actual + ' instead of ' + command);
         console.log('Installer:', step.label);
         assert(await apply([step], dir, () => true));
