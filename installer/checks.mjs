@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { symlinkSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
+import process from 'node:process';
 import { test } from 'node:test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -214,6 +216,20 @@ test('uses the package manager of the workspace root in a monorepo', (t) => {
     assert.match(cli(nest).stdout, /pnpm add \.\/escalated-packages\/escalated-dev-escalated-nestjs-/);
 });
 
+test('uses the AdonisJS starter npm lock when pnpm only supplies build settings', (t) => {
+    const files = {
+        'package.json': '{"dependencies":{"@adonisjs/core":"*"}}',
+        'package-lock.json': '{}',
+        'pnpm-workspace.yaml': 'allowBuilds:\n  better-sqlite3: true\n',
+    };
+    const preview = cli(project(t, files));
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stdout, /npm install @escalated-dev\/escalated@/);
+    const conflicting = cli(project(t, { ...files, 'pnpm-lock.yaml': '' }));
+    assert.notEqual(conflicting.status, 0);
+    assert.match(conflicting.stderr, /conflicting lockfiles/);
+});
+
 test('prefers the application lockfile and stays inside the repository', (t) => {
     const own = workspace(t, { 'pnpm-lock.yaml': '' }, { ...laravel, 'yarn.lock': '' });
     assert.match(cli(own).stdout, /yarn add @escalated-dev\/escalated/);
@@ -263,10 +279,10 @@ const guides = {
         'EscalatedModule.forRoot',
     ],
     adonis: [
-        'v0.7.17',
-        'Verify commit f713ae7208ae62e21f81fc6238bcbbcc66e67860',
+        'v0.7.18',
+        'Verify commit 62381763e462e80db48359e228106a718ae5954b',
         'npm pack',
-        'escalated-adonis-0.7.17.tgz',
+        'escalated-adonis-0.7.18.tgz',
         'node ace configure',
         'node ace migration:run',
     ],
@@ -277,6 +293,8 @@ const guides = {
         'NuGet.Config',
         'only from ./escalated-packages',
         'dotnet add package Escalated',
+        'Microsoft.EntityFrameworkCore.Design 9.0.23',
+        'dotnet-ef 9',
         'dotnet ef database update',
     ],
     spring: [
@@ -284,12 +302,14 @@ const guides = {
         'Verify commit effc3cf5bfe12855ad63b38cfad3b77e640b7d3d',
         'publishToMavenLocal',
         'dev.escalated:escalated-spring:0.2.17',
+        'JavaMailSender',
+        'spring.mail.host',
     ],
     django: ['escalated-django==0.8.5', 'INSTALLED_APPS', 'manage.py migrate escalated'],
     go: ['escalated-go@v0.2.18', 'migrations.Migrate'],
     rails: [
         'escalated-locale.gemspec',
-        'v0.7.18',
+        'v0.7.19',
         'bundle install',
         'rails generate escalated:install',
         'rails db:migrate',
@@ -358,6 +378,49 @@ test('respects an existing backend dependency and UI', (t) => {
     });
     assert.doesNotMatch(cli(dir).stdout, /git clone|npm install/);
 });
+
+for (const [framework, file, manifest, version, recovery] of [
+    [
+        'rails',
+        'Gemfile',
+        'gem "rails", "~> 8"\ngem "escalated", git: "https://github.com/escalated-dev/escalated-rails.git", tag: "v0.7.18"',
+        '0.7.18',
+        'bundle update escalated',
+    ],
+    [
+        'adonis',
+        'package.json',
+        '{"dependencies":{"@adonisjs/core":"^7","@escalated-dev/escalated-adonis":"file:escalated-packages/escalated-dev-escalated-adonis-0.7.17.tgz"}}',
+        '0.7.17',
+        '@escalated-dev/escalated-adonis/helpers/user_id_column',
+    ],
+    [
+        'dotnet',
+        'Support.csproj',
+        '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><PackageReference Include="Escalated" Version="0.2.18" /></ItemGroup></Project>',
+        '0.2.18',
+        'host database',
+    ],
+]) {
+    test(framework + ' checks a previous install before running commands', async (t) => {
+        const dir = project(t, { [file]: manifest });
+        const steps = plan(dir, framework);
+        assert.ok(steps[0].manual && steps[0].label.includes(version), steps[0].label);
+        assert.ok(steps[0].label.includes(recovery));
+        assert.ok(cli(dir).stdout.includes(steps[0].label));
+        assert.ok(!steps.some((step) => step.build));
+        assert.equal(
+            await apply(
+                steps,
+                dir,
+                () => false,
+                () => assert.fail('Ran a command'),
+            ),
+            false,
+        );
+        assert.equal(readFileSync(join(dir, file), 'utf8'), manifest);
+    });
+}
 
 test('blocks only the JavaScript step when lockfiles conflict', (t) => {
     const stray = { 'yarn.lock': '', 'bun.lock': '' };

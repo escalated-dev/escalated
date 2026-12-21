@@ -12,9 +12,11 @@ import {
     statSync,
     writeFileSync,
 } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
+import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
@@ -66,7 +68,7 @@ function tomlTables(text) {
     let name = '';
     let body = [];
     for (const line of clean.split(/\r?\n/)) {
-        const header = line.match(/^\s*\[\[?([^\[\]]+)\]\]?\s*$/);
+        const header = line.match(/^\s*\[\[?([^[\]]+)\]\]?\s*$/);
         if (!header) {
             body.push(line);
             continue;
@@ -200,7 +202,7 @@ function logo() {
 
 const signatures = {
     npm: ['package-lock.json', 'npm-shrinkwrap.json'],
-    pnpm: ['pnpm-lock.yaml', 'pnpm-workspace.yaml'],
+    pnpm: ['pnpm-lock.yaml'],
     yarn: ['yarn.lock'],
     bun: ['bun.lock', 'bun.lockb'],
 };
@@ -214,7 +216,8 @@ function managerIn(files, pkg, where) {
             'Resolve conflicting lockfiles or an unsupported packageManager in ' + join(where, 'package.json') + '.',
         );
     }
-    return found[0];
+    // Starters can ship pnpm build settings alongside an npm lockfile.
+    return found[0] ?? (files.has('pnpm-workspace.yaml') ? 'pnpm' : undefined);
 }
 
 // Workspace members usually have no lockfile. Look up to the repository root, never outside it.
@@ -342,6 +345,13 @@ function railsSteps(ctx) {
     const gemfile = read(ctx.dir, 'Gemfile');
     const installed = /^\s*gem\s*(?:\(\s*)?['"]escalated['"]/m.test(gemfile);
     const steps = [];
+    if (installed) {
+        steps.push(
+            manual(
+                'Check the Escalated version in Gemfile.lock. If using v0.7.18 with copied migrations, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated before migrating.',
+            ),
+        );
+    }
     if (!/^\s*gem\s*(?:\(\s*)?['"]escalated-locale['"]/m.test(gemfile)) {
         steps.push(
             manual(
@@ -352,7 +362,7 @@ function railsSteps(ctx) {
     if (!installed)
         steps.push(
             manual(
-                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.18'",
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.19'",
             ),
         );
     steps.push(command('bundle', 'install'), frontend(ctx));
@@ -416,7 +426,7 @@ function wordpressSteps(ctx) {
 
 const releases = {
     nestjs: ['1.2.19', '744562e5011ed3e1cd7ac90f544647e4399b5c3e'],
-    adonis: ['0.7.17', 'f713ae7208ae62e21f81fc6238bcbbcc66e67860'],
+    adonis: ['0.7.18', '62381763e462e80db48359e228106a718ae5954b'],
     dotnet: ['0.2.18', '8fbc230f8756a2c6893b06fb945d4083da4fd396'],
     spring: ['0.2.17', 'effc3cf5bfe12855ad63b38cfad3b77e640b7d3d'],
 };
@@ -509,6 +519,13 @@ function nodeSteps(ctx, key) {
             file,
         );
         steps.push(build, command(ctx.pm, ctx.pm === 'npm' ? 'install' : 'add', build.build.output));
+    } else if (key === 'adonis') {
+        steps.push(
+            manual(
+                'Check the installed AdonisJS adapter. If using 0.7.17, stop and update to 0.7.18 or later before configuring. ' +
+                    'In previously copied migrations, replace ../../src/helpers/user_id_column.js with @escalated-dev/escalated-adonis/helpers/user_id_column.',
+            ),
+        );
     }
     steps.push(frontend(ctx));
     if (key === 'nestjs')
@@ -621,12 +638,20 @@ function dotnetSteps(ctx) {
             });
         }
         steps.push(command('dotnet', 'add', 'package', 'Escalated', '--version', version));
+    } else {
+        steps.push(
+            manual(
+                'Check the installed Escalated package. Version 0.2.18 can migrate a temporary database. ' +
+                    'If affected, stop and upgrade before continuing. Verify the connection and tables in the host database.',
+            ),
+        );
     }
     return [
         ...steps,
         frontend(ctx),
         manual(
-            'Register AddEscalated and MapEscalated in Program.cs. Review authorization, database provider and connection string.',
+            'Reference Microsoft.EntityFrameworkCore.Design 9.0.23 in the startup project and check that dotnet-ef 9 is installed. ' +
+                'Register AddEscalated and MapEscalated in Program.cs. Review authorization, database provider and connection string.',
         ),
         command('dotnet', 'ef', 'database', 'update', '--context', 'EscalatedDbContext'),
     ];
@@ -643,7 +668,8 @@ function springSteps(ctx) {
         ),
         frontend(ctx),
         manual(
-            'Configure authentication, review the database and enable escalated.enabled and escalated.ui.enabled before startup.',
+            'Provide a JavaMailSender bean or configure spring.mail.host with the mail starter. ' +
+                'Configure authentication, review the database and enable escalated.enabled and escalated.ui.enabled before startup.',
         ),
     ];
 }

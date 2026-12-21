@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 const launchers = ['../install.sh', '../install.ps1'].map((path) => new URL(path, import.meta.url));
