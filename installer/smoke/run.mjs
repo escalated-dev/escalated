@@ -35,18 +35,12 @@ try {
     const candidate = process.env.HOST_CANDIDATE;
     if (candidate) {
         assert.match(candidate, /^[0-9a-f]{40}$/);
-        if (key === 'rails') {
-            const index = manual.findIndex((line) => line.includes('escalated-rails.git'));
-            assert.match(manual[index], /tag: 'v0.7.18'/);
-            manual[index] = manual[index].replace("tag: 'v0.7.18'", "ref: '" + candidate + "'");
-        } else {
-            assert(['dotnet', 'adonis'].includes(key));
-            const { build } = steps.find((s) => s.build);
-            const branch = build.clone.indexOf('--branch');
-            assert(branch >= 0, 'Expected a tagged release clone');
-            build.clone.splice(branch, 2, '--revision=' + candidate);
-            build.commit = candidate;
-        }
+        assert.equal(key, 'dotnet');
+        const { build } = steps.find((s) => s.build);
+        const branch = build.clone.indexOf('--branch');
+        assert(branch >= 0, 'Expected a tagged release clone');
+        build.clone.splice(branch, 2, '--revision=' + candidate);
+        build.commit = candidate;
     }
     const commands = steps.filter((step) => !step.manual);
     async function next(command) {

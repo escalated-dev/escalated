@@ -277,10 +277,10 @@ const guides = {
         'EscalatedModule.forRoot',
     ],
     adonis: [
-        'v0.7.17',
-        'Verify commit f713ae7208ae62e21f81fc6238bcbbcc66e67860',
+        'v0.7.18',
+        'Verify commit 62381763e462e80db48359e228106a718ae5954b',
         'npm pack',
-        'escalated-adonis-0.7.17.tgz',
+        'escalated-adonis-0.7.18.tgz',
         'node ace configure',
         'node ace migration:run',
     ],
@@ -307,7 +307,7 @@ const guides = {
     go: ['escalated-go@v0.2.18', 'migrations.Migrate'],
     rails: [
         'escalated-locale.gemspec',
-        'v0.7.18',
+        'v0.7.19',
         'bundle install',
         'rails generate escalated:install',
         'rails db:migrate',

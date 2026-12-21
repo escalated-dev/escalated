@@ -353,7 +353,7 @@ function railsSteps(ctx) {
     if (!installed)
         steps.push(
             manual(
-                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.18'",
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.19'",
             ),
         );
     steps.push(command('bundle', 'install'), frontend(ctx));
@@ -417,7 +417,7 @@ function wordpressSteps(ctx) {
 
 const releases = {
     nestjs: ['1.2.19', '744562e5011ed3e1cd7ac90f544647e4399b5c3e'],
-    adonis: ['0.7.17', 'f713ae7208ae62e21f81fc6238bcbbcc66e67860'],
+    adonis: ['0.7.18', '62381763e462e80db48359e228106a718ae5954b'],
     dotnet: ['0.2.18', '8fbc230f8756a2c6893b06fb945d4083da4fd396'],
     spring: ['0.2.17', 'effc3cf5bfe12855ad63b38cfad3b77e640b7d3d'],
 };

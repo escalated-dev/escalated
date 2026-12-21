@@ -31,12 +31,8 @@ jobs:
 
         candidate: ['']
         include:
-          - host: rails
-            candidate: 87007aa765f61629a73753795b641c6fa49b6f7c
           - host: dotnet
             candidate: c76cdf9e7fee50dc632dccd3f7d3cc27f622e533
-          - host: adonis
-            candidate: ea36cd55e7035feabebfb6c72f83f3199a3527e5
     services:
       postgres:
         image: ${{ contains(fromJSON('["nestjs","symfony","spring"]'), matrix.host) && 'postgres:17' || '' }}
