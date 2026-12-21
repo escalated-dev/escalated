@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { symlinkSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
+import process from 'node:process';
 import { test } from 'node:test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -376,6 +378,49 @@ test('respects an existing backend dependency and UI', (t) => {
     });
     assert.doesNotMatch(cli(dir).stdout, /git clone|npm install/);
 });
+
+for (const [framework, file, manifest, version, recovery] of [
+    [
+        'rails',
+        'Gemfile',
+        'gem "rails", "~> 8"\ngem "escalated", git: "https://github.com/escalated-dev/escalated-rails.git", tag: "v0.7.18"',
+        '0.7.18',
+        'bundle update escalated',
+    ],
+    [
+        'adonis',
+        'package.json',
+        '{"dependencies":{"@adonisjs/core":"^7","@escalated-dev/escalated-adonis":"file:escalated-packages/escalated-dev-escalated-adonis-0.7.17.tgz"}}',
+        '0.7.17',
+        '@escalated-dev/escalated-adonis/helpers/user_id_column',
+    ],
+    [
+        'dotnet',
+        'Support.csproj',
+        '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><PackageReference Include="Escalated" Version="0.2.18" /></ItemGroup></Project>',
+        '0.2.18',
+        'host database',
+    ],
+]) {
+    test(framework + ' checks a previous install before running commands', async (t) => {
+        const dir = project(t, { [file]: manifest });
+        const steps = plan(dir, framework);
+        assert.ok(steps[0].manual && steps[0].label.includes(version), steps[0].label);
+        assert.ok(steps[0].label.includes(recovery));
+        assert.ok(cli(dir).stdout.includes(steps[0].label));
+        assert.ok(!steps.some((step) => step.build));
+        assert.equal(
+            await apply(
+                steps,
+                dir,
+                () => false,
+                () => assert.fail('Ran a command'),
+            ),
+            false,
+        );
+        assert.equal(readFileSync(join(dir, file), 'utf8'), manifest);
+    });
+}
 
 test('blocks only the JavaScript step when lockfiles conflict', (t) => {
     const stray = { 'yarn.lock': '', 'bun.lock': '' };

@@ -2,6 +2,7 @@ import { plan } from '../escalated.mjs';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import process from 'node:process';
 import { nodeHosts } from './node.mjs';
 import { compiledHosts } from './compiled.mjs';
 

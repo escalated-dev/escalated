@@ -12,9 +12,11 @@ import {
     statSync,
     writeFileSync,
 } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
+import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
@@ -66,7 +68,7 @@ function tomlTables(text) {
     let name = '';
     let body = [];
     for (const line of clean.split(/\r?\n/)) {
-        const header = line.match(/^\s*\[\[?([^\[\]]+)\]\]?\s*$/);
+        const header = line.match(/^\s*\[\[?([^[\]]+)\]\]?\s*$/);
         if (!header) {
             body.push(line);
             continue;
@@ -343,6 +345,13 @@ function railsSteps(ctx) {
     const gemfile = read(ctx.dir, 'Gemfile');
     const installed = /^\s*gem\s*(?:\(\s*)?['"]escalated['"]/m.test(gemfile);
     const steps = [];
+    if (installed) {
+        steps.push(
+            manual(
+                'Check the Escalated version in Gemfile.lock. If using v0.7.18 with copied migrations, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated before migrating.',
+            ),
+        );
+    }
     if (!/^\s*gem\s*(?:\(\s*)?['"]escalated-locale['"]/m.test(gemfile)) {
         steps.push(
             manual(
@@ -510,6 +519,13 @@ function nodeSteps(ctx, key) {
             file,
         );
         steps.push(build, command(ctx.pm, ctx.pm === 'npm' ? 'install' : 'add', build.build.output));
+    } else if (key === 'adonis') {
+        steps.push(
+            manual(
+                'Check the installed AdonisJS adapter. If using 0.7.17, stop and update to 0.7.18 or later before configuring. ' +
+                    'In previously copied migrations, replace ../../src/helpers/user_id_column.js with @escalated-dev/escalated-adonis/helpers/user_id_column.',
+            ),
+        );
     }
     steps.push(frontend(ctx));
     if (key === 'nestjs')
@@ -622,6 +638,13 @@ function dotnetSteps(ctx) {
             });
         }
         steps.push(command('dotnet', 'add', 'package', 'Escalated', '--version', version));
+    } else {
+        steps.push(
+            manual(
+                'Check the installed Escalated package. Version 0.2.18 can migrate a temporary database. ' +
+                    'If affected, stop and upgrade before continuing. Verify the connection and tables in the host database.',
+            ),
+        );
     }
     return [
         ...steps,

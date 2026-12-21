@@ -41,6 +41,14 @@ Use Node.js 22+ (24+ for AdonisJS) and the tools for your framework. Check the b
 | `dotnet` | Git and the .NET SDK build the package. Without a NuGet.Config the installer creates one with [package source mapping](https://learn.microsoft.com/nuget/consume-packages/package-source-mapping), so `Escalated` comes only from `./escalated-packages` and other packages from nuget.org. An existing NuGet.Config must map `Escalated` only to the local source before the package is added. Map any other sources you use. Reference `Microsoft.EntityFrameworkCore.Design` 9.0.23 in the startup project and install `dotnet-ef` 9. Register services and endpoints, then review the EF Core update. |
 | `spring` | Git and the Gradle wrapper build into the local Maven cache. Add the dependency to Maven or Gradle. Provide a `JavaMailSender` bean or set `spring.mail.host` with the mail starter. Check database and UI settings before startup. |
 
+## Resuming an interrupted install
+
+The installer keeps existing adapter dependencies. Check the version actually installed before retrying setup. If it needs updating, stop the installer, follow the adapter guide to update the dependency and its lockfile, then preview again.
+
+- Rails v0.7.18 can load copied migrations twice. Use v0.7.19 or later and run `bundle update escalated`. Keep existing migration history.
+- AdonisJS v0.7.17 can fail during configuration. Update the local archive reference to v0.7.18 or later. Ace skips previously copied migrations, so change their old `../../src/helpers/user_id_column.js` imports to `@escalated-dev/escalated-adonis/helpers/user_id_column`.
+- .NET v0.2.18 can report success after migrating a temporary SQLite database. Check the configured host database for `escalated_tickets`. If missing, upgrade the local package and run the migration again against the correct database.
+
 ## Local builds
 
 For NestJS, AdonisJS, .NET and Spring Boot the installer clones a tagged release into a temporary folder and verifies the expected Git commit before building. The build uses network access and can populate normal tool caches. No package is submitted to a registry.
