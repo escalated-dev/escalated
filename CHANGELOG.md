@@ -6,6 +6,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ### Fixed
 
+- Security: message bodies and knowledge base articles now keep only known-safe HTML elements and attributes. Message bodies no longer keep `class`, `id` or `name` attributes, and article embeds must be `https` pages on another origin.
+- Security: mention badges are added to message text only, never inside HTML attributes.
 - Installer: require Laravel and Symfony packages with a caret range (`^1.9.26`, `^0.3.16`) so hosts receive patch releases. Version ranges now reach Composer intact on Windows.
 - Installer: map the .NET `Escalated` package only to the local build with NuGet package source mapping. A new NuGet.Config is created with the mapping, and an existing one must contain it before the package is added.
 - Installer: download the WordPress release ZIP and check its pinned SHA-256 digest before WP-CLI installs it.

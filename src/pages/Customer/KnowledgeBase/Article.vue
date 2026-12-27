@@ -2,6 +2,7 @@
 import EscalatedLayout from '../../../components/EscalatedLayout.vue';
 import { router, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { sanitizeArticleHtml } from '../../../utils/sanitizeHtml';
 
 const props = defineProps({
     article: Object,
@@ -59,7 +60,7 @@ function sendFeedback(helpful) {
                 </div>
 
                 <!-- Article body rendered as HTML -->
-                <div class="prose prose-gray max-w-none text-gray-700" v-html="article.body"></div>
+                <div class="prose prose-gray max-w-none text-gray-700" v-html="sanitizeArticleHtml(article.body)"></div>
             </article>
 
             <!-- Feedback -->
