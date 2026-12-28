@@ -12,6 +12,9 @@ const props = defineProps({
     // Whether every staff user must enrol (the `two_factor_required` setting).
     // A backend that does not send it gets no toggle.
     required: { type: Boolean, default: null },
+    // Whether the backend checks a code before turning two-factor off. A
+    // backend that does not send it gets the plain confirmation.
+    disable_requires_code: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -79,7 +82,53 @@ function confirmCode(code) {
     );
 }
 
+const showDisable = ref(false);
+const disabling = ref(false);
+const useRecoveryCode = ref(false);
+const disableCode = ref('');
+const disableError = ref('');
+
+function resetDisable() {
+    showDisable.value = false;
+    useRecoveryCode.value = false;
+    disableCode.value = '';
+    disableError.value = '';
+}
+
+function toggleRecoveryCode() {
+    useRecoveryCode.value = !useRecoveryCode.value;
+    disableCode.value = '';
+    disableError.value = '';
+}
+
+function disableWithCode() {
+    if (disabling.value) return;
+    disabling.value = true;
+    disableError.value = '';
+    const code = disableCode.value.trim();
+    router.post(
+        route('escalated.admin.two-factor.disable'),
+        useRecoveryCode.value ? { recovery_code: code } : { code },
+        {
+            preserveScroll: true,
+            onSuccess: resetDisable,
+            onError: (errors) => {
+                disableCode.value = '';
+                disableError.value =
+                    errors.code || errors.recovery_code || 'Two-factor authentication could not be disabled.';
+            },
+            onFinish: () => {
+                disabling.value = false;
+            },
+        },
+    );
+}
+
 function disable() {
+    if (props.disable_requires_code) {
+        showDisable.value = true;
+        return;
+    }
     if (confirm('Are you sure you want to disable two-factor authentication?')) {
         router.post(
             route('escalated.admin.two-factor.disable'),
@@ -122,6 +171,7 @@ async function copyRecoveryCodes() {
                             Enabled
                         </span>
                         <button
+                            v-if="!showDisable"
                             type="button"
                             class="rounded-lg border border-rose-500/30 px-4 py-2 text-sm text-rose-400 hover:bg-rose-500/10"
                             @click="disable"
@@ -129,7 +179,59 @@ async function copyRecoveryCodes() {
                             Disable 2FA
                         </button>
                     </div>
-                    <div v-else-if="!showSetup">
+                    <form v-if="enabled && showDisable" class="mt-4 space-y-3" @submit.prevent="disableWithCode">
+                        <label
+                            for="two-factor-disable-code"
+                            class="block text-sm text-[var(--esc-panel-text-secondary)]"
+                        >
+                            {{
+                                useRecoveryCode
+                                    ? 'Enter a recovery code to disable two-factor authentication.'
+                                    : 'Enter the six-digit code from your authenticator app to disable two-factor authentication.'
+                            }}
+                        </label>
+                        <input
+                            id="two-factor-disable-code"
+                            v-model="disableCode"
+                            type="text"
+                            required
+                            :disabled="disabling"
+                            :inputmode="useRecoveryCode ? 'text' : 'numeric'"
+                            :autocomplete="useRecoveryCode ? 'off' : 'one-time-code'"
+                            :aria-invalid="disableError ? 'true' : 'false'"
+                            :aria-describedby="disableError ? 'two-factor-disable-error' : undefined"
+                            class="w-full max-w-xs rounded-lg border border-[var(--esc-panel-border)] bg-[var(--esc-panel-bg)] px-3 py-2 text-sm text-[var(--esc-panel-text)] focus:border-[var(--esc-panel-accent)] focus:outline-none"
+                        />
+                        <p v-if="disableError" id="two-factor-disable-error" role="alert" class="text-sm text-rose-400">
+                            {{ disableError }}
+                        </p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button
+                                type="submit"
+                                :disabled="disabling"
+                                class="rounded-lg border border-rose-500/30 px-4 py-2 text-sm text-rose-400 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                Disable 2FA
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="disabling"
+                                class="rounded-lg border border-[var(--esc-panel-border)] px-4 py-2 text-sm text-[var(--esc-panel-text-secondary)] hover:bg-[var(--esc-panel-surface-alt)] disabled:cursor-not-allowed disabled:opacity-50"
+                                @click="resetDisable"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="disabling"
+                                class="text-sm text-[var(--esc-panel-text-tertiary)] underline disabled:cursor-not-allowed disabled:opacity-50"
+                                @click="toggleRecoveryCode"
+                            >
+                                {{ useRecoveryCode ? 'Use an authenticator code' : 'Use a recovery code' }}
+                            </button>
+                        </div>
+                    </form>
+                    <div v-if="!enabled && !showSetup">
                         <span
                             class="mb-3 inline-flex items-center rounded-full bg-neutral-700/50 px-3 py-1 text-xs font-medium text-[var(--esc-panel-text-tertiary)]"
                         >
