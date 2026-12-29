@@ -157,7 +157,7 @@ describe('two-factor flash contracts', () => {
         await button('Confirm & Enable 2FA').trigger('click');
         await button('Confirm & Enable 2FA').trigger('click');
         expect(state.post).toHaveBeenCalledOnce();
-        expect(inputs[0].element.matches(':disabled')).toBe(true);
+        expect(inputs[0].element.closest('fieldset').disabled).toBe(true);
 
         const [, data, options] = state.post.mock.lastCall;
         expect(data).toEqual({ code: '000000' });
@@ -167,7 +167,7 @@ describe('two-factor flash contracts', () => {
         options.onFinish();
         await nextTick();
         expect(wrapper.get('[role="alert"]').text()).toBe('Invalid verification code.');
-        expect(wrapper.get('input').element.matches(':disabled')).toBe(false);
+        expect(wrapper.get('fieldset').element.disabled).toBe(false);
         expect(wrapper.findAll('input').map((input) => input.element.value)).toEqual(Array(6).fill(''));
 
         for (const [index, value] of [...'123456'].entries()) await wrapper.findAll('input')[index].setValue(value);
