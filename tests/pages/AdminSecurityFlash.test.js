@@ -148,6 +148,35 @@ describe('two-factor flash contracts', () => {
         expect(wrapper.text()).toContain('Set Up Two-Factor Authentication');
     });
 
+    it('keeps the setup open with a message when the code is refused', async () => {
+        state.page.props.flash = { two_factor_setup: { qr_uri: uri } };
+        render(TwoFactor);
+        await button('Next: Verify Code').trigger('click');
+        const inputs = wrapper.findAll('input');
+        for (const [index, value] of [...'000000'].entries()) await inputs[index].setValue(value);
+        await button('Confirm & Enable 2FA').trigger('click');
+        await button('Confirm & Enable 2FA').trigger('click');
+        expect(state.post).toHaveBeenCalledOnce();
+
+        const [, data, options] = state.post.mock.lastCall;
+        expect(data).toEqual({ code: '000000' });
+        state.page.props.flash = {};
+        await nextTick();
+        options.onError({ code: 'Invalid verification code.' });
+        options.onFinish();
+        await nextTick();
+        expect(wrapper.get('[role="alert"]').text()).toBe('Invalid verification code.');
+        expect(wrapper.findAll('input').map((input) => input.element.value)).toEqual(Array(6).fill(''));
+
+        for (const [index, value] of [...'123456'].entries()) await wrapper.findAll('input')[index].setValue(value);
+        await button('Confirm & Enable 2FA').trigger('click');
+        expect(state.post.mock.lastCall[1]).toEqual({ code: '123456' });
+        await wrapper.setProps({ enabled: true });
+        await wrapper.setProps({ enabled: false });
+        expect(wrapper.text()).toContain('Set Up Two-Factor Authentication');
+        expect(wrapper.findAll('input')).toHaveLength(0);
+    });
+
     it('cancels setup and allows another attempt without showing the old URI', async () => {
         state.page.props.flash = { two_factor_setup: { qr_uri: uri } };
         render(TwoFactor);

@@ -105,12 +105,13 @@ export async function startFlashServer({ root, consumer, cacheDir, major }) {
                         },
                     };
                 } else if (action === 'confirm') {
-                    if (values.code !== '123456') throw new Error('Fixture expected the synthetic code');
-                    state.enabled = true;
-                    state.pending = false;
-                    state.flash = {
-                        two_factor_confirmed: { recovery_codes: ['fixture-recovery-one', 'fixture-recovery-two'] },
-                    };
+                    if (values.code === '123456') {
+                        state.enabled = true;
+                        state.pending = false;
+                        state.flash = {
+                            two_factor_confirmed: { recovery_codes: ['fixture-recovery-one', 'fixture-recovery-two'] },
+                        };
+                    } else state.errors = { code: 'Fixture code refused.' };
                 } else if (action === 'disable') state.enabled = false;
                 response.writeHead(303, {
                     Location: `${base}/${route === 'admin/api-tokens' ? route : 'admin/two-factor'}`,
@@ -119,7 +120,7 @@ export async function startFlashServer({ root, consumer, cacheDir, major }) {
                 return;
             }
             const props = {
-                errors: {},
+                errors: state.errors ?? {},
                 auth: { user: { id: 42, name: 'Fixture Admin' } },
                 escalated: {
                     prefix: base,
@@ -154,6 +155,7 @@ export async function startFlashServer({ root, consumer, cacheDir, major }) {
                 payload.flash = { plain_text_token: null, two_factor_setup: null, two_factor_confirmed: null };
             } else payload.flash = state.flash;
             state.flash = {};
+            state.errors = {};
             response.setHeader('Vary', 'X-Inertia');
             if (request.headers['x-inertia']) {
                 response.writeHead(200, { 'Content-Type': 'application/json', 'X-Inertia': 'true' });

@@ -51,7 +51,35 @@ function toggleRequired() {
     );
 }
 
-watch(setupData, (data) => (showSetup.value = Boolean(data)), { immediate: true });
+// The secret comes in one response only. Keep it while a code is checked, so a
+// refused one does not close the panel.
+const setup = ref(null);
+const confirming = ref(false);
+const confirmError = ref('');
+
+function closeSetup() {
+    showSetup.value = false;
+    setup.value = null;
+    confirmError.value = '';
+}
+
+watch(
+    setupData,
+    (data) => {
+        if (!data) {
+            if (!confirming.value) closeSetup();
+            return;
+        }
+        setup.value = data;
+        confirmError.value = '';
+        showSetup.value = true;
+    },
+    { immediate: true },
+);
+watch(
+    () => props.enabled,
+    (enabled) => enabled && closeSetup(),
+);
 watch(confirmedData, () => (copyError.value = ''));
 
 function startSetup() {
@@ -73,11 +101,20 @@ function startSetup() {
 }
 
 function confirmCode(code) {
+    if (confirming.value) return;
+    confirming.value = true;
+    confirmError.value = '';
     router.post(
         route('escalated.admin.two-factor.confirm'),
         { code },
         {
             preserveScroll: true,
+            onError: (errors) => {
+                confirmError.value = errors.code || 'The code could not be verified. Please try again.';
+            },
+            onFinish: () => {
+                confirming.value = false;
+            },
         },
     );
 }
@@ -294,10 +331,17 @@ async function copyRecoveryCodes() {
 
             <!-- Setup Wizard -->
             <div
-                v-if="showSetup && setupData && !enabled"
+                v-if="showSetup && setup && !enabled"
                 class="rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-6"
             >
-                <TwoFactorSetup :qr-uri="setupData.qr_uri" @confirm="confirmCode" @cancel="showSetup = false" />
+                <TwoFactorSetup
+                    :key="setup.qr_uri"
+                    :qr-uri="setup.qr_uri"
+                    :error="confirmError"
+                    :busy="confirming"
+                    @confirm="confirmCode"
+                    @cancel="closeSetup"
+                />
             </div>
 
             <div
