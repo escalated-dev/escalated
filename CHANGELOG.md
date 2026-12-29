@@ -4,6 +4,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+## [0.12.16] - 2026-12-30
+
 ### Fixed
 
 - Security: message bodies and knowledge base articles now keep only known-safe HTML elements and attributes. Message bodies no longer keep `class`, `id` or `name` attributes, and article embeds must be `https` pages on another origin.
