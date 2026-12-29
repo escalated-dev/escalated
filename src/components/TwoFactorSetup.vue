@@ -62,7 +62,9 @@ function confirmCode() {
             <p class="mb-4 text-sm text-neutral-400">
                 Enter the 6-digit code from your authenticator app to confirm setup.
             </p>
-            <TotpInput v-model="code" @complete="onCodeComplete" />
+            <fieldset :disabled="busy">
+                <TotpInput v-model="code" @complete="onCodeComplete" />
+            </fieldset>
             <p v-if="incomplete || error" role="alert" class="mt-2 text-sm text-rose-400">
                 {{ incomplete || error }}
             </p>
