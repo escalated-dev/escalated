@@ -67,7 +67,9 @@ watch(
     setupData,
     (data) => {
         if (!data) {
-            if (!confirming.value) closeSetup();
+            // A null in the shared props only means there is nothing new, one in
+            // Inertia 3's own flash clears the setup.
+            if (!confirming.value || page.flash?.two_factor_setup === null) closeSetup();
             return;
         }
         setup.value = data;

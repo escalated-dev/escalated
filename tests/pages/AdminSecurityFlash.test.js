@@ -177,6 +177,25 @@ describe('two-factor flash contracts', () => {
         expect(wrapper.findAll('input')).toHaveLength(0);
     });
 
+    for (const [name, cleared, open] of [
+        ['a null in the shared props', { props: { flash: { two_factor_setup: null } } }, true],
+        ['an explicit null', { flash: { two_factor_setup: null } }, false],
+    ]) {
+        it(`${open ? 'keeps' : 'closes'} the setup during a check on ${name}`, async () => {
+            state.page.props.flash = { two_factor_setup: { qr_uri: uri } };
+            render(TwoFactor);
+            await button('Next: Verify Code').trigger('click');
+            for (const [index, value] of [...'000000'].entries()) await wrapper.findAll('input')[index].setValue(value);
+            await button('Confirm & Enable 2FA').trigger('click');
+            state.page.props.flash = cleared.props?.flash;
+            state.page.flash = cleared.flash;
+            await nextTick();
+            state.post.mock.lastCall[2].onFinish();
+            await nextTick();
+            expect(wrapper.findAll('input')).toHaveLength(open ? 6 : 0);
+        });
+    }
+
     it('cancels setup and allows another attempt without showing the old URI', async () => {
         state.page.props.flash = { two_factor_setup: { qr_uri: uri } };
         render(TwoFactor);
