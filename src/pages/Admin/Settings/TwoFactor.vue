@@ -64,12 +64,12 @@ function closeSetup() {
 }
 
 watch(
-    setupData,
-    (data) => {
+    // A null in the shared props only means there is nothing new, one in
+    // Inertia 3's own flash clears the setup.
+    [setupData, () => page.flash?.two_factor_setup === null],
+    ([data, cleared]) => {
         if (!data) {
-            // A null in the shared props only means there is nothing new, one in
-            // Inertia 3's own flash clears the setup.
-            if (!confirming.value || page.flash?.two_factor_setup === null) closeSetup();
+            if (cleared || !confirming.value) closeSetup();
             return;
         }
         setup.value = data;

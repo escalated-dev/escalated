@@ -193,6 +193,9 @@ describe('two-factor flash contracts', () => {
             state.post.mock.lastCall[2].onFinish();
             await nextTick();
             expect(wrapper.findAll('input')).toHaveLength(open ? 6 : 0);
+            state.page.flash = { two_factor_setup: null };
+            await nextTick();
+            expect(wrapper.findAll('input')).toHaveLength(0);
         });
     }
 
