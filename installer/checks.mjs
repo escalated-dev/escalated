@@ -205,7 +205,7 @@ test('uses the package manager of the workspace root in a monorepo', (t) => {
     ]) {
         const { stdout, status } = cli(workspace(t, root, laravel));
         assert.equal(status, 0);
-        assert.match(stdout, new RegExp(pm + ' add @escalated-dev/escalated@0\\.12\\.15'), JSON.stringify(root));
+        assert.match(stdout, new RegExp(pm + ' add @escalated-dev/escalated@0\\.12\\.16'), JSON.stringify(root));
         assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/, JSON.stringify(root));
     }
     const nest = workspace(
