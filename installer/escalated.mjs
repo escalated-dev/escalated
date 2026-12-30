@@ -212,7 +212,7 @@ const buildSettings = /^(allowBuilds|onlyBuiltDependencies|ignoredBuiltDependenc
 function onlyBuildSettings(yaml) {
     const lines = yaml.split(/\r?\n/).filter((line) => line.trim() && !line.trim().startsWith('#'));
     // Indented lines and list items belong to the setting above them.
-    return lines.every((line, i) => buildSettings.test(line) || (i > 0 && /^(\s|-)/.test(line)));
+    return lines.length > 0 && lines.every((line, i) => buildSettings.test(line) || (i > 0 && /^(\s|-)/.test(line)));
 }
 
 function managerIn(files, pkg, where, dir) {

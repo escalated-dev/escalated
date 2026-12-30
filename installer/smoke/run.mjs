@@ -10,7 +10,11 @@ import { hosts } from './hosts.mjs';
 
 const key = process.argv[2];
 assert(Object.hasOwn(hosts, key), 'Specify a supported framework');
-// This job changes that database. Without it the driver could use one of the developer's.
+// The jobs migrate a database. Inherited settings could make that one of the developer's.
+for (const name of Object.keys(process.env)) {
+    if (/^(DB_|DATABASE_|PG|MYSQL_|APP_|RAILS_|RACK_|DJANGO_|SPRING_|MIX_|ConnectionStrings__)/i.test(name))
+        delete process.env[name];
+}
 if (key === 'nestjs') assert(process.env.HOST_DB, 'Set HOST_DB to an empty test database');
 const dir = mkdtempSync(join(tmpdir(), 'escalated-host-'));
 const read = (file) => readFileSync(join(dir, file), 'utf8');
