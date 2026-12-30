@@ -124,7 +124,7 @@ test('Laravel previews the native setup once without touching the project', (t) 
         assert.equal(status, 0);
         assert.match(stdout, /Escalated/);
         assert.match(stdout, /Laravel/);
-        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.26\.1/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.27\.1/);
         assert.match(stdout, /php artisan escalated:install/);
         assert.match(stdout, /0\.12\.16/);
         assert.doesNotMatch(stdout, /php artisan migrate\b/);
@@ -141,7 +141,7 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
     const steps = plan(dir, 'laravel');
     assert.deepEqual(
         steps.filter((s) => s.argv?.[0] === 'composer').map((s) => s.argv),
-        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.26.1']],
+        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.27.1']],
     );
     assert.match(cli(dir).stdout, /SAML.*phpseclib 3/);
 });
@@ -149,8 +149,8 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
 test('requires Composer packages with a caret range so hosts receive patches', (t) => {
     const symfony = project(t, { 'composer.json': '{"require":{"symfony/framework-bundle":"^7"}}' });
     const required = (dir, key) => plan(dir, key).find((s) => s.argv?.[1] === 'require').argv[2];
-    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.26.1');
-    assert.equal(required(symfony, 'symfony'), 'escalated-dev/escalated-symfony:^0.3.17');
+    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.27.1');
+    assert.equal(required(symfony, 'symfony'), 'escalated-dev/escalated-symfony:^0.3.18');
 });
 
 test('passes caret version ranges to native commands unchanged', async (t) => {
@@ -166,9 +166,9 @@ test('passes caret version ranges to native commands unchanged', async (t) => {
     const saved = process.env[path];
     process.env[path] = dir + delimiter + saved;
     t.after(() => (process.env[path] = saved));
-    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.26.1'];
+    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.27.1'];
     assert.ok(await apply([{ argv, label: argv.join(' ') }], dir, () => true));
-    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.26.1');
+    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.27.1');
 });
 
 test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {
@@ -291,10 +291,10 @@ const guides = {
         'EscalatedModule.forRoot',
     ],
     adonis: [
-        'v0.7.20',
-        'Verify commit 947cac9c3fdf446a69e506a2728f72f2e1844108',
+        'v0.7.21',
+        'Verify commit 5976be0293c03fa11438f0ece986535e1bdd67c1',
         'npm pack',
-        'escalated-adonis-0.7.20.tgz',
+        'escalated-adonis-0.7.21.tgz',
         'node ace configure',
         'node ace migration:run',
     ],
@@ -317,26 +317,26 @@ const guides = {
         'JavaMailSender',
         'spring.mail.host',
     ],
-    django: ['escalated-django==0.8.7', 'INSTALLED_APPS', 'manage.py migrate escalated'],
+    django: ['escalated-django==0.8.8', 'INSTALLED_APPS', 'manage.py migrate escalated'],
     go: ['escalated-go@v0.2.20', 'migrations.Migrate'],
     rails: [
         'escalated-locale.gemspec',
-        'v0.7.20',
+        'v0.7.21',
         'bundle install',
         'rails generate escalated:install',
         'rails db:migrate',
     ],
     symfony: [
         'escalated-symfony.git',
-        'escalated-symfony:^0.3.17',
+        'escalated-symfony:^0.3.18',
         'config/routes/escalated.yaml',
         'doctrine:migrations:migrate',
     ],
-    phoenix: ['v0.3.3', 'mix deps.get', 'mix ecto.migrate'],
+    phoenix: ['v0.3.4', 'mix deps.get', 'mix ecto.migrate'],
     wordpress: [
-        'v1.6.18/escalated.zip',
-        'SHA-256 298b6d9a13931a6c127e3d3f49dcc35724aa1c006a9336504240f3f8eed8af35',
-        'wp plugin install ./escalated-packages/escalated-wordpress-1.6.18.zip',
+        'v1.6.19/escalated.zip',
+        'SHA-256 3028a18f6dce5e8d81badf62e238c708297999948beff470ff9ca930f8bb4c55',
+        'wp plugin install ./escalated-packages/escalated-wordpress-1.6.19.zip',
         'wp plugin activate escalated',
     ],
 };
