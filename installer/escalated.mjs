@@ -290,7 +290,7 @@ function laravelSteps(ctx) {
     const backend = 'escalated-dev/escalated-laravel';
     const steps = [];
     if (!json(dir, 'composer.json').require?.[backend])
-        steps.push(command('composer', 'require', backend + ':^1.9.26'));
+        steps.push(command('composer', 'require', backend + ':^1.9.26.1'));
     else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
@@ -393,9 +393,9 @@ function djangoSteps(ctx) {
     const python = process.platform === 'win32' ? 'python' : 'python3';
     return [
         manual(
-            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.5 in project dependencies.',
+            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.6 in project dependencies.',
         ),
-        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.5'),
+        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.6'),
         frontend(ctx),
         manual(
             'Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.',
@@ -406,7 +406,7 @@ function djangoSteps(ctx) {
     ];
 }
 
-const wordpressRelease = ['1.6.17', 'bbce9d0035ecf0ad691f2836e662e62e211f3b5f22859509880e0c4a5c2f7814'];
+const wordpressRelease = ['1.6.18', '298b6d9a13931a6c127e3d3f49dcc35724aa1c006a9336504240f3f8eed8af35'];
 
 function wordpressSteps(ctx) {
     const [version, sha256] = wordpressRelease;
@@ -437,7 +437,7 @@ function wordpressSteps(ctx) {
 }
 
 const releases = {
-    nestjs: ['1.2.19', '744562e5011ed3e1cd7ac90f544647e4399b5c3e'],
+    nestjs: ['1.2.20', 'f842b072b84216971eb75959825a7e228e8a0762'],
     adonis: ['0.7.19', 'b08a38e5a4254367b2b8988cfb2314ef3b9e485c'],
     dotnet: ['0.2.19', '4233da00b7f36b5696042eb5b69ef22fee17ca7d'],
     spring: ['0.2.18', 'c6eff463556373ab64473031988e7374d965664a'],
@@ -709,7 +709,7 @@ export function plan(dir, framework) {
     if (framework === 'go')
         return [
             manual('Check Go 1.26.9+ and the host database driver.'),
-            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.19'),
+            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.20'),
             frontend(ctx),
             manual(
                 'Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.',
