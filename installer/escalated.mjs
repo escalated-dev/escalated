@@ -210,9 +210,9 @@ const signatures = {
 function managerIn(files, pkg, where, dir) {
     const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
     const workspace = files.has('pnpm-workspace.yaml');
-    // One that names packages is a pnpm workspace. Starters can also ship one with only
+    // One that mentions packages is taken for a pnpm workspace, in any YAML style. Starters can also ship one with only
     // pnpm build settings alongside an npm lockfile.
-    if (workspace && !found.includes('pnpm') && /^["']?packages["']?\s*:/m.test(read(dir, 'pnpm-workspace.yaml'))) {
+    if (workspace && !found.includes('pnpm') && /^[^#\n]*\bpackages\b/m.test(read(dir, 'pnpm-workspace.yaml'))) {
         found.push('pnpm');
     }
     const declared = pkg.packageManager === undefined ? undefined : String(pkg.packageManager).split('@')[0];
