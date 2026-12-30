@@ -10,9 +10,15 @@ import { hosts } from './hosts.mjs';
 
 const key = process.argv[2];
 assert(Object.hasOwn(hosts, key), 'Specify a supported framework');
-// The jobs migrate a database. Inherited settings could make that one of the developer's.
+// The jobs migrate databases, so they run only in CI or in a throwaway container started with CI=1.
+assert(process.env.CI, 'Run this in CI, or with CI=1 in a throwaway container');
+// Inherited settings could still point to another database.
 for (const name of Object.keys(process.env)) {
-    if (/^(DB_|DATABASE_|PG|MYSQL_|APP_|RAILS_|RACK_|DJANGO_|SPRING_|MIX_|ESCALATED_|ConnectionStrings__)/i.test(name))
+    if (
+        /^(DB_|DATABASE_|PG|MYSQL_|APP_|RAILS_|RACK_|DJANGO_|SPRING_|MIX_|ESCALATED_|ConnectionStrings__)|_DATABASE_URL$/i.test(
+            name,
+        )
+    )
         delete process.env[name];
 }
 const dir = mkdtempSync(join(tmpdir(), 'escalated-host-'));
