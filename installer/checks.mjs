@@ -124,7 +124,7 @@ test('Laravel previews the native setup once without touching the project', (t) 
         assert.equal(status, 0);
         assert.match(stdout, /Escalated/);
         assert.match(stdout, /Laravel/);
-        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.27/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.26\.1/);
         assert.match(stdout, /php artisan escalated:install/);
         assert.match(stdout, /0\.12\.16/);
         assert.doesNotMatch(stdout, /php artisan migrate\b/);
@@ -141,7 +141,7 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
     const steps = plan(dir, 'laravel');
     assert.deepEqual(
         steps.filter((s) => s.argv?.[0] === 'composer').map((s) => s.argv),
-        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.27']],
+        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.26.1']],
     );
     assert.match(cli(dir).stdout, /SAML.*phpseclib 3/);
 });
@@ -149,7 +149,7 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
 test('requires Composer packages with a caret range so hosts receive patches', (t) => {
     const symfony = project(t, { 'composer.json': '{"require":{"symfony/framework-bundle":"^7"}}' });
     const required = (dir, key) => plan(dir, key).find((s) => s.argv?.[1] === 'require').argv[2];
-    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.27');
+    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.26.1');
     assert.equal(required(symfony, 'symfony'), 'escalated-dev/escalated-symfony:^0.3.17');
 });
 
@@ -166,9 +166,9 @@ test('passes caret version ranges to native commands unchanged', async (t) => {
     const saved = process.env[path];
     process.env[path] = dir + delimiter + saved;
     t.after(() => (process.env[path] = saved));
-    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.27'];
+    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.26.1'];
     assert.ok(await apply([{ argv, label: argv.join(' ') }], dir, () => true));
-    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.27');
+    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.26.1');
 });
 
 test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {

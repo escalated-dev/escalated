@@ -290,7 +290,7 @@ function laravelSteps(ctx) {
     const backend = 'escalated-dev/escalated-laravel';
     const steps = [];
     if (!json(dir, 'composer.json').require?.[backend])
-        steps.push(command('composer', 'require', backend + ':^1.9.27'));
+        steps.push(command('composer', 'require', backend + ':^1.9.26.1'));
     else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
