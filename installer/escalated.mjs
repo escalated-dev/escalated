@@ -290,7 +290,7 @@ function laravelSteps(ctx) {
     const backend = 'escalated-dev/escalated-laravel';
     const steps = [];
     if (!json(dir, 'composer.json').require?.[backend])
-        steps.push(command('composer', 'require', backend + ':^1.9.26.1'));
+        steps.push(command('composer', 'require', backend + ':^1.9.27.1'));
     else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
@@ -337,7 +337,7 @@ function symfonySteps(ctx) {
             }
             steps.push(command('composer', 'config', 'repositories.escalated-symfony', 'vcs', repo));
         }
-        steps.push(command('composer', 'require', key + ':^0.3.17'));
+        steps.push(command('composer', 'require', key + ':^0.3.18'));
     }
     return [
         ...steps,
@@ -374,7 +374,7 @@ function railsSteps(ctx) {
     if (!installed)
         steps.push(
             manual(
-                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.20'",
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.21'",
             ),
         );
     steps.push(command('bundle', 'install'), frontend(ctx));
@@ -393,9 +393,9 @@ function djangoSteps(ctx) {
     const python = process.platform === 'win32' ? 'python' : 'python3';
     return [
         manual(
-            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.7 in project dependencies.',
+            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.8 in project dependencies.',
         ),
-        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.7'),
+        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.8'),
         frontend(ctx),
         manual(
             'Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.',
@@ -406,7 +406,7 @@ function djangoSteps(ctx) {
     ];
 }
 
-const wordpressRelease = ['1.6.18', '298b6d9a13931a6c127e3d3f49dcc35724aa1c006a9336504240f3f8eed8af35'];
+const wordpressRelease = ['1.6.19', '3028a18f6dce5e8d81badf62e238c708297999948beff470ff9ca930f8bb4c55'];
 
 function wordpressSteps(ctx) {
     const [version, sha256] = wordpressRelease;
@@ -437,10 +437,10 @@ function wordpressSteps(ctx) {
 }
 
 const releases = {
-    nestjs: ['1.2.21', '7264fd97290940ca92d4b9a0b19b03cbb4918dec'],
-    adonis: ['0.7.20', '947cac9c3fdf446a69e506a2728f72f2e1844108'],
-    dotnet: ['0.2.20', '41109d1f3ca49bfe7bc14f6e70b679936099b858'],
-    spring: ['0.2.19', '09e8af4326ed1a8435c9ab452ebe8db3b4c035a2'],
+    nestjs: ['1.2.22', 'c6a67ae4b1de641dbb0a5e56cfece057cb190a3a'],
+    adonis: ['0.7.21', '5976be0293c03fa11438f0ece986535e1bdd67c1'],
+    dotnet: ['0.2.21', 'b250df452c6668377c40c4c3fd35ffaa4c1fc9b2'],
+    spring: ['0.2.20', '2554e03900d3aded0972acdd4309d3b7167869bd'],
 };
 
 const packages = 'escalated-packages';
@@ -718,7 +718,7 @@ export function plan(dir, framework) {
     if (framework === 'phoenix')
         return [
             manual(
-                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.3"}',
+                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.4"}',
             ),
             command('mix', 'deps.get'),
             frontend(ctx),
