@@ -35,6 +35,7 @@ export const hosts = {
             run('php', 'artisan', 'migrate', '--no-interaction');
             run('php', 'artisan', 'db:table', 'escalated_tickets');
             const { version } = JSON.parse(read('node_modules/@escalated-dev/escalated/package.json'));
+            assert.match(version, /^\d+\.\d+\.\d+$/);
             assert(version.localeCompare(minimumUiVersion, 'en', { numeric: true }) >= 0, 'UI ' + version);
         },
     },

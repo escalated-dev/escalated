@@ -10,6 +10,8 @@ import { hosts } from './hosts.mjs';
 
 const key = process.argv[2];
 assert(Object.hasOwn(hosts, key), 'Specify a supported framework');
+// This job changes that database. Without it the driver could use one of the developer's.
+if (key === 'nestjs') assert(process.env.HOST_DB, 'Set HOST_DB to an empty test database');
 const dir = mkdtempSync(join(tmpdir(), 'escalated-host-'));
 const read = (file) => readFileSync(join(dir, file), 'utf8');
 function write(file, text) {
