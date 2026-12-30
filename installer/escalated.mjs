@@ -207,16 +207,20 @@ const signatures = {
     bun: ['bun.lock', 'bun.lockb'],
 };
 
+const buildSettings = /^(allowBuilds|onlyBuiltDependencies|ignoredBuiltDependencies|neverBuiltDependencies)\s*:/;
+
+function onlyBuildSettings(yaml) {
+    // Indented lines and list items belong to the key above them.
+    return yaml
+        .split(/\r?\n/)
+        .every((line) => (/^(\s|#|-|$)/.test(line) ? !/^\s+["']?packages/.test(line) : buildSettings.test(line)));
+}
+
 function managerIn(files, pkg, where, dir) {
     const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
     const workspace = files.has('pnpm-workspace.yaml');
-    // One with a packages key anywhere is taken for a pnpm workspace: asking is safer. Starters can also ship one with only
-    // pnpm build settings alongside an npm lockfile.
-    if (
-        workspace &&
-        !found.includes('pnpm') &&
-        /(^|[\s{,])(["']?)packages\2\s*:/.test(read(dir, 'pnpm-workspace.yaml'))
-    ) {
+    // Starters can ship one with only pnpm build settings alongside an npm lockfile.
+    if (workspace && !found.includes('pnpm') && !onlyBuildSettings(read(dir, 'pnpm-workspace.yaml'))) {
         found.push('pnpm');
     }
     const declared = pkg.packageManager === undefined ? undefined : String(pkg.packageManager).split('@')[0];
