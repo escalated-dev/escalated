@@ -283,24 +283,24 @@ test('asks before each action and stops on refusal or failure', async () => {
 
 const guides = {
     nestjs: [
-        'v1.2.20',
-        'Verify commit f842b072b84216971eb75959825a7e228e8a0762',
+        'v1.2.21',
+        'Verify commit 7264fd97290940ca92d4b9a0b19b03cbb4918dec',
         'npm run build',
         'npm pack',
-        'escalated-nestjs-1.2.20.tgz',
+        'escalated-nestjs-1.2.21.tgz',
         'EscalatedModule.forRoot',
     ],
     adonis: [
-        'v0.7.19',
-        'Verify commit b08a38e5a4254367b2b8988cfb2314ef3b9e485c',
+        'v0.7.20',
+        'Verify commit 947cac9c3fdf446a69e506a2728f72f2e1844108',
         'npm pack',
-        'escalated-adonis-0.7.19.tgz',
+        'escalated-adonis-0.7.20.tgz',
         'node ace configure',
         'node ace migration:run',
     ],
     dotnet: [
-        'v0.2.19',
-        'Verify commit 4233da00b7f36b5696042eb5b69ef22fee17ca7d',
+        'v0.2.20',
+        'Verify commit 41109d1f3ca49bfe7bc14f6e70b679936099b858',
         'dotnet pack',
         'NuGet.Config',
         'only from ./escalated-packages',
@@ -310,14 +310,14 @@ const guides = {
         'dotnet ef database update',
     ],
     spring: [
-        'v0.2.18',
-        'Verify commit c6eff463556373ab64473031988e7374d965664a',
+        'v0.2.19',
+        'Verify commit 09e8af4326ed1a8435c9ab452ebe8db3b4c035a2',
         'publishToMavenLocal',
-        'dev.escalated:escalated-spring:0.2.18',
+        'dev.escalated:escalated-spring:0.2.19',
         'JavaMailSender',
         'spring.mail.host',
     ],
-    django: ['escalated-django==0.8.6', 'INSTALLED_APPS', 'manage.py migrate escalated'],
+    django: ['escalated-django==0.8.7', 'INSTALLED_APPS', 'manage.py migrate escalated'],
     go: ['escalated-go@v0.2.20', 'migrations.Migrate'],
     rails: [
         'escalated-locale.gemspec',
@@ -517,7 +517,7 @@ test('requires source mapping in an existing NuGet.Config before adding the .NET
     }
     const dir = project(t, { ...dotnet, 'NuGet.Config': mapped });
     assert.ok(!dotnetActions(dir).some((s) => s.write || s.check));
-    assert.ok(dotnetActions(dir).some((s) => s.argv?.join(' ') === 'dotnet add package Escalated --version 0.2.19'));
+    assert.ok(dotnetActions(dir).some((s) => s.argv?.join(' ') === 'dotnet add package Escalated --version 0.2.20'));
 });
 
 async function serve(t, body) {

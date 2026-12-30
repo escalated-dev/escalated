@@ -393,9 +393,9 @@ function djangoSteps(ctx) {
     const python = process.platform === 'win32' ? 'python' : 'python3';
     return [
         manual(
-            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.6 in project dependencies.',
+            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.7 in project dependencies.',
         ),
-        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.6'),
+        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.7'),
         frontend(ctx),
         manual(
             'Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.',
@@ -437,10 +437,10 @@ function wordpressSteps(ctx) {
 }
 
 const releases = {
-    nestjs: ['1.2.20', 'f842b072b84216971eb75959825a7e228e8a0762'],
-    adonis: ['0.7.19', 'b08a38e5a4254367b2b8988cfb2314ef3b9e485c'],
-    dotnet: ['0.2.19', '4233da00b7f36b5696042eb5b69ef22fee17ca7d'],
-    spring: ['0.2.18', 'c6eff463556373ab64473031988e7374d965664a'],
+    nestjs: ['1.2.21', '7264fd97290940ca92d4b9a0b19b03cbb4918dec'],
+    adonis: ['0.7.20', '947cac9c3fdf446a69e506a2728f72f2e1844108'],
+    dotnet: ['0.2.20', '41109d1f3ca49bfe7bc14f6e70b679936099b858'],
+    spring: ['0.2.19', '09e8af4326ed1a8435c9ab452ebe8db3b4c035a2'],
 };
 
 const packages = 'escalated-packages';
