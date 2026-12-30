@@ -360,7 +360,7 @@ function railsSteps(ctx) {
     if (installed) {
         steps.push(
             manual(
-                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18 or earlier, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated, or bundle install when Gemfile.lock does not list it yet, before generating or running migrations.',
+                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18 or earlier, stop and update the Gemfile tag to v0.7.19 or later. If the next step adds escalated-locale, do that first. Then run bundle update escalated, or bundle install when Gemfile.lock does not list it yet, before generating or running migrations.',
             ),
         );
     }
@@ -654,7 +654,8 @@ function dotnetSteps(ctx) {
         steps.push(
             manual(
                 'Check the installed Escalated package. Version 0.2.18 and earlier can migrate a temporary database. ' +
-                    'If affected, stop and upgrade to 0.2.19 or later before continuing. Verify the connection and tables in the host database.',
+                    'If affected, stop and upgrade to 0.2.19 or later before continuing. Verify the connection and tables in the host database. ' +
+                    'If EnsureCreated() made the tables, start the app once with MigrateEscalatedDatabaseAsync() before using dotnet ef.',
             ),
         );
     }

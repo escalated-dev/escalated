@@ -15,7 +15,7 @@ assert(/^(1|true)$/i.test(process.env.CI ?? ''), 'Run this in CI, or with CI=1 i
 // Inherited settings could still point to another database.
 for (const name of Object.keys(process.env)) {
     if (
-        /^(DB_|DATABASE_|PG|MYSQL_|APP_|RAILS_|RACK_|DJANGO_|SPRING_|MIX_|ESCALATED_|ConnectionStrings__)|_DATABASE_URL$/i.test(
+        /^(DB_|DATABASE_|PG|MYSQL_|APP_|RAILS_|RACK_|DJANGO_|SPRING_|MIX_|ESCALATED_|BUNDLE_|ConnectionStrings__)|^COMPOSER$|_DATABASE_URL$/i.test(
             name,
         )
     )

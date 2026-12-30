@@ -85,6 +85,8 @@ export const hosts = {
             await next('wp plugin activate');
             run('wp', 'plugin', 'is-active', 'escalated');
             run('wp', 'eval', 'if (!defined("ESCALATED_VERSION") || !get_option("escalated_version")) { exit(1); }');
+            const query = 'SELECT reference FROM {$wpdb->prefix}escalated_tickets';
+            run('wp', 'eval', `global $wpdb; $wpdb->get_results("${query}"); if ($wpdb->last_error) { exit(1); }`);
         },
     },
     symfony: {
