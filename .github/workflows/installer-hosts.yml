@@ -21,18 +21,13 @@ permissions:
 
 jobs:
   install:
-    name: Install into ${{ matrix.host }}${{ matrix.candidate && ' (candidate)' || '' }}
+    name: Install into ${{ matrix.host }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         host: [laravel, django, rails, symfony, nestjs, adonis, phoenix, go, dotnet, spring, wordpress]
-
-        candidate: ['']
-        include:
-          - host: dotnet
-            candidate: c76cdf9e7fee50dc632dccd3f7d3cc27f622e533
     services:
       postgres:
         image: ${{ contains(fromJSON('["nestjs","symfony","spring"]'), matrix.host) && 'postgres:17' || '' }}
@@ -105,7 +100,6 @@ jobs:
           elixir-version: '1.18'
       - name: Install the package and check the host
         env:
-          HOST_CANDIDATE: ${{ matrix.candidate }}
           COMPOSER_NO_INTERACTION: '1'
           HOST_DB: postgres://postgres:smoke@127.0.0.1:5432/host
         run: node installer/smoke/run.mjs "${{ matrix.host }}"

@@ -176,8 +176,8 @@ export function detect(dir) {
 }
 
 const ui = '@escalated-dev/escalated';
-const minimumUiVersion = '0.12.14';
-const uiVersion = '0.12.15';
+const minimumUiVersion = '0.12.16';
+const uiVersion = '0.12.16';
 const names = {
     laravel: 'Laravel',
     symfony: 'Symfony',
@@ -325,7 +325,7 @@ function symfonySteps(ctx) {
             }
             steps.push(command('composer', 'config', 'repositories.escalated-symfony', 'vcs', repo));
         }
-        steps.push(command('composer', 'require', key + ':^0.3.16'));
+        steps.push(command('composer', 'require', key + ':^0.3.17'));
     }
     return [
         ...steps,
@@ -362,7 +362,7 @@ function railsSteps(ctx) {
     if (!installed)
         steps.push(
             manual(
-                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.19'",
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.20'",
             ),
         );
     steps.push(command('bundle', 'install'), frontend(ctx));
@@ -426,9 +426,9 @@ function wordpressSteps(ctx) {
 
 const releases = {
     nestjs: ['1.2.19', '744562e5011ed3e1cd7ac90f544647e4399b5c3e'],
-    adonis: ['0.7.18', '62381763e462e80db48359e228106a718ae5954b'],
-    dotnet: ['0.2.18', '8fbc230f8756a2c6893b06fb945d4083da4fd396'],
-    spring: ['0.2.17', 'effc3cf5bfe12855ad63b38cfad3b77e640b7d3d'],
+    adonis: ['0.7.19', 'b08a38e5a4254367b2b8988cfb2314ef3b9e485c'],
+    dotnet: ['0.2.19', '4233da00b7f36b5696042eb5b69ef22fee17ca7d'],
+    spring: ['0.2.18', 'c6eff463556373ab64473031988e7374d965664a'],
 };
 
 const packages = 'escalated-packages';
@@ -696,7 +696,7 @@ export function plan(dir, framework) {
     if (framework === 'go')
         return [
             manual('Check Go 1.26.9+ and the host database driver.'),
-            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.18'),
+            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.19'),
             frontend(ctx),
             manual(
                 'Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.',
@@ -705,7 +705,7 @@ export function plan(dir, framework) {
     if (framework === 'phoenix')
         return [
             manual(
-                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.2"}',
+                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.3"}',
             ),
             command('mix', 'deps.get'),
             frontend(ctx),

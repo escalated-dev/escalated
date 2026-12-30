@@ -32,17 +32,6 @@ try {
     const steps = plan(dir, key);
     const manual = steps.filter((step) => step.manual).map((step) => step.label);
     for (const step of steps) assert(preview.includes(step.label), step.label);
-    // Run proposed adapter fixes alongside the release jobs until the next tags are available.
-    const candidate = process.env.HOST_CANDIDATE;
-    if (candidate) {
-        assert.match(candidate, /^[0-9a-f]{40}$/);
-        assert.equal(key, 'dotnet');
-        const { build } = steps.find((s) => s.build);
-        const branch = build.clone.indexOf('--branch');
-        assert(branch >= 0, 'Expected a tagged release clone');
-        build.clone.splice(branch, 2, '--revision=' + candidate);
-        build.commit = candidate;
-    }
     const commands = steps.filter((step) => !step.manual);
     async function next(command) {
         const step = commands.shift();
