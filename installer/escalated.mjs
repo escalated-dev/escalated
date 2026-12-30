@@ -406,7 +406,7 @@ function djangoSteps(ctx) {
     ];
 }
 
-const wordpressRelease = ['1.6.17', 'bbce9d0035ecf0ad691f2836e662e62e211f3b5f22859509880e0c4a5c2f7814'];
+const wordpressRelease = ['1.6.18', '298b6d9a13931a6c127e3d3f49dcc35724aa1c006a9336504240f3f8eed8af35'];
 
 function wordpressSteps(ctx) {
     const [version, sha256] = wordpressRelease;
