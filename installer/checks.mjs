@@ -124,7 +124,7 @@ test('Laravel previews the native setup once without touching the project', (t) 
         assert.equal(status, 0);
         assert.match(stdout, /Escalated/);
         assert.match(stdout, /Laravel/);
-        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.26/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.27/);
         assert.match(stdout, /php artisan escalated:install/);
         assert.match(stdout, /0\.12\.16/);
         assert.doesNotMatch(stdout, /php artisan migrate\b/);
@@ -141,7 +141,7 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
     const steps = plan(dir, 'laravel');
     assert.deepEqual(
         steps.filter((s) => s.argv?.[0] === 'composer').map((s) => s.argv),
-        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.26']],
+        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.27']],
     );
     assert.match(cli(dir).stdout, /SAML.*phpseclib 3/);
 });
@@ -149,7 +149,7 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
 test('requires Composer packages with a caret range so hosts receive patches', (t) => {
     const symfony = project(t, { 'composer.json': '{"require":{"symfony/framework-bundle":"^7"}}' });
     const required = (dir, key) => plan(dir, key).find((s) => s.argv?.[1] === 'require').argv[2];
-    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.26');
+    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.27');
     assert.equal(required(symfony, 'symfony'), 'escalated-dev/escalated-symfony:^0.3.17');
 });
 
@@ -166,9 +166,9 @@ test('passes caret version ranges to native commands unchanged', async (t) => {
     const saved = process.env[path];
     process.env[path] = dir + delimiter + saved;
     t.after(() => (process.env[path] = saved));
-    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.26'];
+    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.27'];
     assert.ok(await apply([{ argv, label: argv.join(' ') }], dir, () => true));
-    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.26');
+    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.27');
 });
 
 test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {
@@ -283,11 +283,11 @@ test('asks before each action and stops on refusal or failure', async () => {
 
 const guides = {
     nestjs: [
-        'v1.2.19',
-        'Verify commit 744562e5011ed3e1cd7ac90f544647e4399b5c3e',
+        'v1.2.20',
+        'Verify commit f842b072b84216971eb75959825a7e228e8a0762',
         'npm run build',
         'npm pack',
-        'escalated-nestjs-1.2.19.tgz',
+        'escalated-nestjs-1.2.20.tgz',
         'EscalatedModule.forRoot',
     ],
     adonis: [
@@ -317,8 +317,8 @@ const guides = {
         'JavaMailSender',
         'spring.mail.host',
     ],
-    django: ['escalated-django==0.8.5', 'INSTALLED_APPS', 'manage.py migrate escalated'],
-    go: ['escalated-go@v0.2.19', 'migrations.Migrate'],
+    django: ['escalated-django==0.8.6', 'INSTALLED_APPS', 'manage.py migrate escalated'],
+    go: ['escalated-go@v0.2.20', 'migrations.Migrate'],
     rails: [
         'escalated-locale.gemspec',
         'v0.7.20',
