@@ -440,7 +440,7 @@ const releases = {
     nestjs: ['1.2.22', 'c6a67ae4b1de641dbb0a5e56cfece057cb190a3a'],
     adonis: ['0.7.21', '5976be0293c03fa11438f0ece986535e1bdd67c1'],
     dotnet: ['0.2.21', 'b250df452c6668377c40c4c3fd35ffaa4c1fc9b2'],
-    spring: ['0.2.19', '09e8af4326ed1a8435c9ab452ebe8db3b4c035a2'],
+    spring: ['0.2.20', '2554e03900d3aded0972acdd4309d3b7167869bd'],
 };
 
 const packages = 'escalated-packages';

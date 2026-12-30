@@ -310,10 +310,10 @@ const guides = {
         'dotnet ef database update',
     ],
     spring: [
-        'v0.2.19',
-        'Verify commit 09e8af4326ed1a8435c9ab452ebe8db3b4c035a2',
+        'v0.2.20',
+        'Verify commit 2554e03900d3aded0972acdd4309d3b7167869bd',
         'publishToMavenLocal',
-        'dev.escalated:escalated-spring:0.2.19',
+        'dev.escalated:escalated-spring:0.2.20',
         'JavaMailSender',
         'spring.mail.host',
     ],
