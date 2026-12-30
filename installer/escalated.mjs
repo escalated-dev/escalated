@@ -437,9 +437,9 @@ function wordpressSteps(ctx) {
 }
 
 const releases = {
-    nestjs: ['1.2.21', '7264fd97290940ca92d4b9a0b19b03cbb4918dec'],
+    nestjs: ['1.2.22', 'c6a67ae4b1de641dbb0a5e56cfece057cb190a3a'],
     adonis: ['0.7.21', '5976be0293c03fa11438f0ece986535e1bdd67c1'],
-    dotnet: ['0.2.20', '41109d1f3ca49bfe7bc14f6e70b679936099b858'],
+    dotnet: ['0.2.21', 'b250df452c6668377c40c4c3fd35ffaa4c1fc9b2'],
     spring: ['0.2.19', '09e8af4326ed1a8435c9ab452ebe8db3b4c035a2'],
 };
 

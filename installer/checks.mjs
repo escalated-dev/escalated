@@ -283,11 +283,11 @@ test('asks before each action and stops on refusal or failure', async () => {
 
 const guides = {
     nestjs: [
-        'v1.2.21',
-        'Verify commit 7264fd97290940ca92d4b9a0b19b03cbb4918dec',
+        'v1.2.22',
+        'Verify commit c6a67ae4b1de641dbb0a5e56cfece057cb190a3a',
         'npm run build',
         'npm pack',
-        'escalated-nestjs-1.2.21.tgz',
+        'escalated-nestjs-1.2.22.tgz',
         'EscalatedModule.forRoot',
     ],
     adonis: [
@@ -299,8 +299,8 @@ const guides = {
         'node ace migration:run',
     ],
     dotnet: [
-        'v0.2.20',
-        'Verify commit 41109d1f3ca49bfe7bc14f6e70b679936099b858',
+        'v0.2.21',
+        'Verify commit b250df452c6668377c40c4c3fd35ffaa4c1fc9b2',
         'dotnet pack',
         'NuGet.Config',
         'only from ./escalated-packages',
@@ -517,7 +517,7 @@ test('requires source mapping in an existing NuGet.Config before adding the .NET
     }
     const dir = project(t, { ...dotnet, 'NuGet.Config': mapped });
     assert.ok(!dotnetActions(dir).some((s) => s.write || s.check));
-    assert.ok(dotnetActions(dir).some((s) => s.argv?.join(' ') === 'dotnet add package Escalated --version 0.2.20'));
+    assert.ok(dotnetActions(dir).some((s) => s.argv?.join(' ') === 'dotnet add package Escalated --version 0.2.21'));
 });
 
 async function serve(t, body) {
