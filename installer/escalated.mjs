@@ -12,9 +12,11 @@ import {
     statSync,
     writeFileSync,
 } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
+import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
@@ -66,7 +68,7 @@ function tomlTables(text) {
     let name = '';
     let body = [];
     for (const line of clean.split(/\r?\n/)) {
-        const header = line.match(/^\s*\[\[?([^\[\]]+)\]\]?\s*$/);
+        const header = line.match(/^\s*\[\[?([^[\]]+)\]\]?\s*$/);
         if (!header) {
             body.push(line);
             continue;
@@ -174,8 +176,8 @@ export function detect(dir) {
 }
 
 const ui = '@escalated-dev/escalated';
-const minimumUiVersion = '0.12.14';
-const uiVersion = '0.12.15';
+export const minimumUiVersion = '0.12.16';
+const uiVersion = '0.12.16';
 const names = {
     laravel: 'Laravel',
     symfony: 'Symfony',
@@ -200,13 +202,26 @@ function logo() {
 
 const signatures = {
     npm: ['package-lock.json', 'npm-shrinkwrap.json'],
-    pnpm: ['pnpm-lock.yaml', 'pnpm-workspace.yaml'],
+    pnpm: ['pnpm-lock.yaml'],
     yarn: ['yarn.lock'],
     bun: ['bun.lock', 'bun.lockb'],
 };
 
-function managerIn(files, pkg, where) {
+const buildSettings = /^(allowBuilds|onlyBuiltDependencies|ignoredBuiltDependencies|neverBuiltDependencies)\s*:/;
+
+function onlyBuildSettings(yaml) {
+    const lines = yaml.split(/\r?\n/).filter((line) => line.trim() && !line.trim().startsWith('#'));
+    // Indented lines and list items belong to the setting above them.
+    return lines.length > 0 && lines.every((line, i) => buildSettings.test(line) || (i > 0 && /^(\s|-)/.test(line)));
+}
+
+function managerIn(files, pkg, where, dir) {
     const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
+    const workspace = files.has('pnpm-workspace.yaml');
+    // Starters can ship one with only pnpm build settings alongside an npm lockfile.
+    if (workspace && !found.includes('pnpm') && !onlyBuildSettings(read(dir, 'pnpm-workspace.yaml'))) {
+        found.push('pnpm');
+    }
     const declared = pkg.packageManager === undefined ? undefined : String(pkg.packageManager).split('@')[0];
     if (declared && !found.includes(declared)) found.push(declared);
     if (found.length > 1 || (declared && !Object.hasOwn(signatures, declared))) {
@@ -214,12 +229,12 @@ function managerIn(files, pkg, where) {
             'Resolve conflicting lockfiles or an unsupported packageManager in ' + join(where, 'package.json') + '.',
         );
     }
-    return found[0];
+    return found[0] ?? (workspace ? 'pnpm' : undefined);
 }
 
 // Workspace members usually have no lockfile. Look up to the repository root, never outside it.
 function manager(dir, files, pkg) {
-    const own = managerIn(files, pkg, '.');
+    const own = managerIn(files, pkg, '.', dir);
     if (own) return own;
     const home = homedir();
     const parents = [];
@@ -244,7 +259,7 @@ function manager(dir, files, pkg) {
                 throw new Error('Fix the invalid ' + join(where, 'package.json') + ' in the workspace.');
             }
         }
-        const found = managerIn(names, root, where);
+        const found = managerIn(names, root, where, parent);
         if (found) return found;
     }
     return 'npm';
@@ -322,7 +337,7 @@ function symfonySteps(ctx) {
             }
             steps.push(command('composer', 'config', 'repositories.escalated-symfony', 'vcs', repo));
         }
-        steps.push(command('composer', 'require', key + ':^0.3.16'));
+        steps.push(command('composer', 'require', key + ':^0.3.17'));
     }
     return [
         ...steps,
@@ -342,6 +357,13 @@ function railsSteps(ctx) {
     const gemfile = read(ctx.dir, 'Gemfile');
     const installed = /^\s*gem\s*(?:\(\s*)?['"]escalated['"]/m.test(gemfile);
     const steps = [];
+    if (installed) {
+        steps.push(
+            manual(
+                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18 or earlier, stop and update the Gemfile tag to v0.7.19 or later. If the next step adds escalated-locale, do that first. Then run bundle update escalated, or bundle install when Gemfile.lock does not list it yet, before generating or running migrations.',
+            ),
+        );
+    }
     if (!/^\s*gem\s*(?:\(\s*)?['"]escalated-locale['"]/m.test(gemfile)) {
         steps.push(
             manual(
@@ -352,7 +374,7 @@ function railsSteps(ctx) {
     if (!installed)
         steps.push(
             manual(
-                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.18'",
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.20'",
             ),
         );
     steps.push(command('bundle', 'install'), frontend(ctx));
@@ -416,9 +438,9 @@ function wordpressSteps(ctx) {
 
 const releases = {
     nestjs: ['1.2.19', '744562e5011ed3e1cd7ac90f544647e4399b5c3e'],
-    adonis: ['0.7.17', 'f713ae7208ae62e21f81fc6238bcbbcc66e67860'],
-    dotnet: ['0.2.18', '8fbc230f8756a2c6893b06fb945d4083da4fd396'],
-    spring: ['0.2.17', 'effc3cf5bfe12855ad63b38cfad3b77e640b7d3d'],
+    adonis: ['0.7.19', 'b08a38e5a4254367b2b8988cfb2314ef3b9e485c'],
+    dotnet: ['0.2.19', '4233da00b7f36b5696042eb5b69ef22fee17ca7d'],
+    spring: ['0.2.18', 'c6eff463556373ab64473031988e7374d965664a'],
 };
 
 const packages = 'escalated-packages';
@@ -509,6 +531,13 @@ function nodeSteps(ctx, key) {
             file,
         );
         steps.push(build, command(ctx.pm, ctx.pm === 'npm' ? 'install' : 'add', build.build.output));
+    } else if (key === 'adonis') {
+        steps.push(
+            manual(
+                'Check the installed AdonisJS adapter. If using 0.7.17 or earlier, stop and update to 0.7.18 or later before configuring. ' +
+                    'In previously copied migrations, replace ../../src/helpers/user_id_column.js with @escalated-dev/escalated-adonis/helpers/user_id_column.',
+            ),
+        );
     }
     steps.push(frontend(ctx));
     if (key === 'nestjs')
@@ -621,12 +650,21 @@ function dotnetSteps(ctx) {
             });
         }
         steps.push(command('dotnet', 'add', 'package', 'Escalated', '--version', version));
+    } else {
+        steps.push(
+            manual(
+                'Check the installed Escalated package. Version 0.2.18 and earlier can migrate a temporary database. ' +
+                    'If affected, stop and upgrade to 0.2.19 or later before continuing. Verify the connection and tables in the host database. ' +
+                    'If EnsureCreated() made the tables, start the app once with MigrateEscalatedDatabaseAsync() before using dotnet ef.',
+            ),
+        );
     }
     return [
         ...steps,
         frontend(ctx),
         manual(
-            'Register AddEscalated and MapEscalated in Program.cs. Review authorization, database provider and connection string.',
+            'Reference Microsoft.EntityFrameworkCore.Design 9.0.23 in the startup project and check that dotnet-ef 9 is installed. ' +
+                'Register AddEscalated and MapEscalated in Program.cs. Review authorization, database provider and connection string.',
         ),
         command('dotnet', 'ef', 'database', 'update', '--context', 'EscalatedDbContext'),
     ];
@@ -643,7 +681,8 @@ function springSteps(ctx) {
         ),
         frontend(ctx),
         manual(
-            'Configure authentication, review the database and enable escalated.enabled and escalated.ui.enabled before startup.',
+            'Provide a JavaMailSender bean or configure spring.mail.host with the mail starter. ' +
+                'Configure authentication, review the database and enable escalated.enabled and escalated.ui.enabled before startup.',
         ),
     ];
 }
@@ -670,7 +709,7 @@ export function plan(dir, framework) {
     if (framework === 'go')
         return [
             manual('Check Go 1.26.9+ and the host database driver.'),
-            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.18'),
+            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.19'),
             frontend(ctx),
             manual(
                 'Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.',
@@ -679,7 +718,7 @@ export function plan(dir, framework) {
     if (framework === 'phoenix')
         return [
             manual(
-                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.2"}',
+                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.3"}',
             ),
             command('mix', 'deps.get'),
             frontend(ctx),
