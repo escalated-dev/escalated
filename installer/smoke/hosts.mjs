@@ -1,4 +1,4 @@
-import { plan } from '../escalated.mjs';
+import { minimumUiVersion, plan } from '../escalated.mjs';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,13 +28,14 @@ export const hosts = {
         setup({ run }) {
             run('composer', 'create-project', '--no-interaction', 'laravel/laravel', '.', '12.*');
         },
-        async install({ dir, run, next }) {
+        async install({ dir, read, run, next }) {
             await next('composer require');
             await next('php artisan escalated:install');
             assert(existsSync(join(dir, 'config/escalated.php')));
             run('php', 'artisan', 'migrate', '--no-interaction');
             run('php', 'artisan', 'db:table', 'escalated_tickets');
-            run('npm', 'ls', '@escalated-dev/escalated');
+            const { version } = JSON.parse(read('node_modules/@escalated-dev/escalated/package.json'));
+            assert(version.localeCompare(minimumUiVersion, 'en', { numeric: true }) >= 0, 'UI ' + version);
         },
     },
     django: {

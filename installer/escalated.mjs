@@ -176,7 +176,7 @@ export function detect(dir) {
 }
 
 const ui = '@escalated-dev/escalated';
-const minimumUiVersion = '0.12.16';
+export const minimumUiVersion = '0.12.16';
 const uiVersion = '0.12.16';
 const names = {
     laravel: 'Laravel',
@@ -210,9 +210,13 @@ const signatures = {
 function managerIn(files, pkg, where, dir) {
     const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
     const workspace = files.has('pnpm-workspace.yaml');
-    // One that mentions packages is taken for a pnpm workspace, in any YAML style. Starters can also ship one with only
+    // One with a packages key anywhere is taken for a pnpm workspace: asking is safer. Starters can also ship one with only
     // pnpm build settings alongside an npm lockfile.
-    if (workspace && !found.includes('pnpm') && /^[^#\n]*\bpackages\b/m.test(read(dir, 'pnpm-workspace.yaml'))) {
+    if (
+        workspace &&
+        !found.includes('pnpm') &&
+        /(^|[\s{,])(["']?)packages\2\s*:/.test(read(dir, 'pnpm-workspace.yaml'))
+    ) {
         found.push('pnpm');
     }
     const declared = pkg.packageManager === undefined ? undefined : String(pkg.packageManager).split('@')[0];
