@@ -57,6 +57,18 @@ describe('the published package', () => {
         expect(packedFiles()).toContain('dist/widget/escalated-widget.js');
     });
 
+    it('names the libraries inside the widget bundle, with their licenses', () => {
+        // `npm pack` above has built it. The minifier drops the comments.
+        packedFiles();
+        const head = readFileSync(join(root, 'dist/widget/escalated-widget.js'), 'utf8').slice(0, 6000);
+
+        expect(head).toMatch(
+            /dompurify [\d.]+, license \(MPL-2\.0 OR Apache-2\.0\)\. Source and license: https:\/\/github\.com\/cure53\/DOMPurify/,
+        );
+        expect(head).toMatch(/@vue\/runtime-core [\d.]+/);
+        expect(head).toContain('Permission is hereby granted');
+    });
+
     it('ships the source', () => {
         expect(packedFiles().some((file) => file.startsWith('src/'))).toBe(true);
     });

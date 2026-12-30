@@ -1,16 +1,24 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import TotpInput from './TotpInput.vue';
 
-defineProps({
+const props = defineProps({
     qrUri: { type: String, default: '' },
+    // Why the last code was refused.
+    error: { type: String, default: '' },
+    busy: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['confirm', 'cancel']);
 
 const step = ref(1);
 const code = ref('');
-const error = ref('');
+const incomplete = ref('');
+
+watch(
+    () => props.error,
+    (error) => error && (code.value = ''),
+);
 
 function onCodeComplete(val) {
     code.value = val;
@@ -18,10 +26,10 @@ function onCodeComplete(val) {
 
 function confirmCode() {
     if (code.value.length !== 6) {
-        error.value = 'Please enter the full 6-digit code.';
+        incomplete.value = 'Please enter the full 6-digit code.';
         return;
     }
-    error.value = '';
+    incomplete.value = '';
     emit('confirm', code.value);
 }
 </script>
@@ -54,12 +62,17 @@ function confirmCode() {
             <p class="mb-4 text-sm text-neutral-400">
                 Enter the 6-digit code from your authenticator app to confirm setup.
             </p>
-            <TotpInput v-model="code" @complete="onCodeComplete" />
-            <p v-if="error" class="mt-2 text-sm text-rose-400">{{ error }}</p>
+            <fieldset :disabled="busy">
+                <TotpInput v-model="code" @complete="onCodeComplete" />
+            </fieldset>
+            <p v-if="incomplete || error" role="alert" class="mt-2 text-sm text-rose-400">
+                {{ incomplete || error }}
+            </p>
             <div class="mt-4 flex gap-3">
                 <button
                     type="button"
-                    class="rounded-lg bg-gradient-to-r from-cyan-500 to-violet-500 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-black/20 transition-all hover:from-cyan-400 hover:to-violet-400"
+                    :disabled="busy"
+                    class="rounded-lg bg-gradient-to-r from-cyan-500 to-violet-500 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-black/20 transition-all hover:from-cyan-400 hover:to-violet-400 disabled:cursor-not-allowed disabled:opacity-50"
                     @click="confirmCode"
                 >
                     Confirm & Enable 2FA

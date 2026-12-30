@@ -219,6 +219,10 @@ try {
                             .click();
                         await expect(page.getByText(/secret=JBSWY3DPEHPK3PXQ/)).toBeVisible();
                         await page.getByRole('button', { name: 'Next: Verify Code', exact: true }).click();
+                        for (const [index, value] of [...'000000'].entries())
+                            await page.locator('input[inputmode="numeric"]').nth(index).fill(value);
+                        await page.getByRole('button', { name: 'Confirm & Enable 2FA', exact: true }).click();
+                        await expect(page.getByRole('alert')).toHaveText('Fixture code refused.');
                         for (const [index, value] of [...'123456'].entries())
                             await page.locator('input[inputmode="numeric"]').nth(index).fill(value);
                         await page.getByRole('button', { name: 'Confirm & Enable 2FA', exact: true }).click();

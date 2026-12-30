@@ -12,6 +12,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ### Fixed
 
+- A wrong code while setting up two-factor shows a message and keeps the setup open. Before, the setup closed without a word and had to be started again with a new secret.
+- The widget bundle names the libraries inside it, with their licenses.
 - Security: message bodies and knowledge base articles now keep only known-safe HTML elements and attributes. Message bodies no longer keep `class`, `id` or `name` attributes, and article embeds must be `https` pages on another origin.
 - The two-factor settings page asks for an authenticator or recovery code before turning two-factor off, when the backend sends `disable_requires_code`. Other backends keep the current confirmation.
 - Security: mention badges are added to message text only, never inside HTML attributes.
