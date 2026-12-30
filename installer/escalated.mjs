@@ -210,10 +210,9 @@ const signatures = {
 const buildSettings = /^(allowBuilds|onlyBuiltDependencies|ignoredBuiltDependencies|neverBuiltDependencies)\s*:/;
 
 function onlyBuildSettings(yaml) {
-    // Indented lines and list items belong to the key above them.
-    return yaml
-        .split(/\r?\n/)
-        .every((line) => (/^(\s|#|-|$)/.test(line) ? !/^\s+["']?packages/.test(line) : buildSettings.test(line)));
+    const lines = yaml.split(/\r?\n/).filter((line) => line.trim() && !line.trim().startsWith('#'));
+    // Indented lines and list items belong to the setting above them.
+    return lines.every((line, i) => buildSettings.test(line) || (i > 0 && /^(\s|-)/.test(line)));
 }
 
 function managerIn(files, pkg, where, dir) {

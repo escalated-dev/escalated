@@ -231,6 +231,7 @@ test('uses the AdonisJS starter npm lock when pnpm only supplies build settings'
         '  "packages":\n    - apps/*\n',
         "{overrides: {a: 'github:b/a#1'}, packages: ['apps/*']}\n",
         'catalog:\n  vue: ^3.5.0\n',
+        "  {packages: ['apps/*']}\n",
     ];
     for (const pnpm of [{ 'pnpm-lock.yaml': '' }, ...workspaces.map((yaml) => ({ 'pnpm-workspace.yaml': yaml }))]) {
         const conflicting = cli(project(t, { ...files, ...pnpm }));

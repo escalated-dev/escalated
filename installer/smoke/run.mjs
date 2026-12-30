@@ -54,7 +54,7 @@ try {
         const name = '@escalated-dev/escalated';
         const pkg = JSON.parse(read('node_modules/' + name + '/package.json'));
         assert.equal(pkg.name, name);
-        assert(preview.includes(name + '@' + pkg.version));
+        assert(preview.includes(name + '@' + pkg.version + '\n'), 'Installed UI ' + pkg.version);
     };
     await host.install({ ...fixture, next, frontend, manual });
     assert.deepEqual(
