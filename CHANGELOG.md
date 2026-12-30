@@ -4,6 +4,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Changed
+
+- The widget bundle now includes Vue 3.5.48.
+
 ## [0.12.16] - 2026-12-30
 
 ### Fixed
