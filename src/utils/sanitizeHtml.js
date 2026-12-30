@@ -1,78 +1,101 @@
+import DOMPurify from 'dompurify';
+
 /**
- * Sanitize HTML to prevent stored XSS.
+ * Sanitize HTML before it reaches v-html.
  *
- * Uses the DOM parser to walk the tree and strip dangerous elements and
- * attributes rather than regex, which avoids incomplete-sanitization pitfalls.
+ * Message bodies come from customers, guests and inbound email, so only known
+ * HTML elements and attributes are kept. Anything else, SVG and MathML
+ * included, is dropped. Do not turn this into a list of things to remove.
  */
 
-const DANGEROUS_TAGS = new Set([
-    'script',
+// Allowed by the HTML profile, but they have no place in a message: they
+// restyle the page or imitate its controls.
+const FORBIDDEN_TAGS = [
     'style',
-    'iframe',
-    'object',
-    'embed',
     'form',
     'input',
     'textarea',
     'button',
     'select',
     'option',
-    'link',
-    'meta',
-    'base',
-    'applet',
-    'noscript',
-    'noframes',
-]);
+    'optgroup',
+    'datalist',
+    'fieldset',
+    'dialog',
+];
 
-const URI_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href']);
+const BASE_CONFIG = {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: FORBIDDEN_TAGS,
+    ADD_ATTR: ['target'],
+    ALLOW_DATA_ATTR: false,
+};
 
-export function sanitizeHtml(html) {
-    if (!html) return '';
+// `class` and `id` would let a sender use the app's own utility classes, for
+// example to stretch a link over the whole page.
+const MESSAGE_CONFIG = { ...BASE_CONFIG, FORBID_ATTR: ['class', 'id', 'name'] };
 
-    const doc = new DOMParser().parseFromString(html, 'text/html');
+// Staff write knowledge base articles, which may be styled and embed videos.
+const ARTICLE_CONFIG = {
+    ...BASE_CONFIG,
+    ADD_TAGS: ['iframe'],
+    ADD_ATTR: ['target', 'allow', 'allowfullscreen', 'frameborder', 'referrerpolicy'],
+};
 
-    // Remove dangerous elements
-    for (const tag of DANGEROUS_TAGS) {
-        const els = doc.body.getElementsByTagName(tag);
-        while (els.length) els[0].remove();
+// A backslash can spell any of these words as a CSS escape, a comment can split
+// them.
+const UNSAFE_STYLE = /\\|\/\*|url\(|image-set\(|expression\(|javascript:|position\s*:/i;
+
+let purifier = null;
+
+function isExternalEmbed(src) {
+    try {
+        const url = new URL(src || '', window.location.href);
+        return url.protocol === 'https:' && url.origin !== window.location.origin;
+    } catch {
+        return false;
     }
+}
 
-    // Walk all remaining elements and strip dangerous attributes
-    const all = doc.body.querySelectorAll('*');
-    for (let i = 0; i < all.length; i++) {
-        const el = all[i];
-        const attrs = [...el.attributes];
-        for (let j = 0; j < attrs.length; j++) {
-            const name = attrs[j].name.toLowerCase();
+function getPurifier() {
+    if (purifier) return purifier;
+    if (typeof window === 'undefined') return null;
 
-            // Remove event handlers (onclick, onerror, etc.)
-            if (name.startsWith('on')) {
-                el.removeAttribute(attrs[j].name);
-                continue;
-            }
+    // A private instance, so these hooks don't affect a host app's DOMPurify.
+    const instance = DOMPurify(window);
+    // Unsupported environments get their input back unchanged from DOMPurify.
+    if (!instance.isSupported) return null;
 
-            // Remove javascript: / vbscript: / dangerous data: URIs
-            if (URI_ATTRS.has(name)) {
-                const val = (attrs[j].value || '').replace(/[\s\u0000-\u001F]+/g, '').toLowerCase();
-                if (
-                    val.startsWith('javascript:') ||
-                    val.startsWith('vbscript:') ||
-                    (val.startsWith('data:') && !val.startsWith('data:image/'))
-                ) {
-                    el.removeAttribute(attrs[j].name);
-                }
-            }
-
-            // Remove style attributes containing expressions or javascript
-            if (name === 'style') {
-                const val = (attrs[j].value || '').toLowerCase();
-                if (val.includes('expression(') || val.includes('javascript:') || val.includes('url(')) {
-                    el.removeAttribute(attrs[j].name);
-                }
-            }
+    instance.addHook('uponSanitizeElement', (node, data) => {
+        if (data.tagName === 'iframe' && !isExternalEmbed(node.getAttribute?.('src'))) {
+            node.remove();
         }
-    }
+    });
+    instance.addHook('afterSanitizeAttributes', (node) => {
+        if (node.hasAttribute('style') && UNSAFE_STYLE.test(node.getAttribute('style'))) {
+            node.removeAttribute('style');
+        }
+        if (node.hasAttribute('target')) {
+            node.setAttribute('rel', 'noopener noreferrer');
+        }
+    });
 
-    return doc.body.innerHTML;
+    purifier = instance;
+    return purifier;
+}
+
+function sanitize(html, config) {
+    if (!html) return '';
+    // Without a usable DOM nothing can be checked, so render nothing.
+    return getPurifier()?.sanitize(String(html), config) ?? '';
+}
+
+/** Customer, guest, agent and email message bodies. */
+export function sanitizeHtml(html) {
+    return sanitize(html, MESSAGE_CONFIG);
+}
+
+/** Knowledge base articles: also keeps classes, ids and external https embeds. */
+export function sanitizeArticleHtml(html) {
+    return sanitize(html, ARTICLE_CONFIG);
 }

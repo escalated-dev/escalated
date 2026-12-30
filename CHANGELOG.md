@@ -4,8 +4,15 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+## [0.12.16] - 2026-12-30
+
 ### Fixed
 
+- A wrong code while setting up two-factor shows a message and keeps the setup open. Before, the setup closed without a word and had to be started again with a new secret.
+- The widget bundle names the libraries inside it, with their licenses.
+- Security: message bodies and knowledge base articles now keep only known-safe HTML elements and attributes. Message bodies no longer keep `class`, `id` or `name` attributes, and article embeds must be `https` pages on another origin.
+- The two-factor settings page asks for an authenticator or recovery code before turning two-factor off, when the backend sends `disable_requires_code`. Other backends keep the current confirmation.
+- Security: mention badges are added to message text only, never inside HTML attributes.
 - Installer: require Laravel and Symfony packages with a caret range (`^1.9.26`, `^0.3.16`) so hosts receive patch releases. Version ranges now reach Composer intact on Windows.
 - Installer: map the .NET `Escalated` package only to the local build with NuGet package source mapping. A new NuGet.Config is created with the mapping, and an existing one must contain it before the package is added.
 - Installer: download the WordPress release ZIP and check its pinned SHA-256 digest before WP-CLI installs it.
