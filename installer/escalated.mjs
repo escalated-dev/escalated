@@ -360,7 +360,7 @@ function railsSteps(ctx) {
     if (installed) {
         steps.push(
             manual(
-                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated before generating or running migrations.',
+                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated, or bundle install when Gemfile.lock does not list it yet, before generating or running migrations.',
             ),
         );
     }

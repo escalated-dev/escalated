@@ -101,5 +101,4 @@ jobs:
       - name: Install the package and check the host
         env:
           COMPOSER_NO_INTERACTION: '1'
-          HOST_DB: postgres://postgres:smoke@127.0.0.1:5432/host
         run: node installer/smoke/run.mjs "${{ matrix.host }}"

@@ -1,5 +1,8 @@
 import { cpSync } from 'node:fs';
 import { join } from 'node:path';
+// The empty database the workflow starts. Fixed, so that a job cannot change another one.
+export const hostDb = 'postgresql://postgres:smoke@127.0.0.1:5432/host';
+
 export const nodeHosts = {
     nestjs: {
         setup({ write }) {
@@ -38,7 +41,7 @@ class Guard { canActivate() { return false; } }
 class Host {}
 Module({
   imports: [
-    TypeOrmModule.forRoot({ type: 'postgres', url: process.env.HOST_DB, autoLoadEntities: true, synchronize: true }),
+    TypeOrmModule.forRoot({ type: 'postgres', url: '${hostDb}', autoLoadEntities: true, synchronize: true }),
     EscalatedModule.forRoot({
       adminGuard: Guard, agentGuard: Guard, customerGuard: Guard, enableWebsockets: false,
       appName: 'Host', appUrl: 'http://localhost'

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { nodeHosts } from './node.mjs';
+import { hostDb, nodeHosts } from './node.mjs';
 import { compiledHosts } from './compiled.mjs';
 
 // Use a fresh copy of the tagged demo's host wiring, without its local package mount.
@@ -95,8 +95,7 @@ export const hosts = {
                 .argv[2].split(':')[1]
                 .replace(/^\^/, '');
             demo(ctx, 'symfony', version);
-            process.env.DATABASE_URL =
-                process.env.HOST_DB.replace('postgres://', 'postgresql://') + '?serverVersion=17.0.0&charset=utf8';
+            process.env.DATABASE_URL = hostDb + '?serverVersion=17.0.0&charset=utf8';
             const composer = JSON.parse(ctx.read('composer.json'));
             delete composer.require['escalated-dev/escalated-symfony'];
             delete composer.repositories;
