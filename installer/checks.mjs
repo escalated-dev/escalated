@@ -225,9 +225,11 @@ test('uses the AdonisJS starter npm lock when pnpm only supplies build settings'
     const preview = cli(project(t, files));
     assert.equal(preview.status, 0, preview.stderr);
     assert.match(preview.stdout, /npm install @escalated-dev\/escalated@/);
-    const conflicting = cli(project(t, { ...files, 'pnpm-lock.yaml': '' }));
-    assert.notEqual(conflicting.status, 0);
-    assert.match(conflicting.stderr, /conflicting lockfiles/);
+    for (const pnpm of [{ 'pnpm-lock.yaml': '' }, { 'pnpm-workspace.yaml': 'packages:\n  - apps/*\n' }]) {
+        const conflicting = cli(project(t, { ...files, ...pnpm }));
+        assert.notEqual(conflicting.status, 0);
+        assert.match(conflicting.stderr, /conflicting lockfiles/);
+    }
 });
 
 test('prefers the application lockfile and stays inside the repository', (t) => {

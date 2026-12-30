@@ -207,8 +207,14 @@ const signatures = {
     bun: ['bun.lock', 'bun.lockb'],
 };
 
-function managerIn(files, pkg, where) {
+function managerIn(files, pkg, where, dir) {
     const found = Object.keys(signatures).filter((key) => signatures[key].some((name) => files.has(name)));
+    const workspace = files.has('pnpm-workspace.yaml');
+    // One that names packages is a pnpm workspace. Starters can also ship one with only
+    // pnpm build settings alongside an npm lockfile.
+    if (workspace && !found.includes('pnpm') && /^["']?packages["']?\s*:/m.test(read(dir, 'pnpm-workspace.yaml'))) {
+        found.push('pnpm');
+    }
     const declared = pkg.packageManager === undefined ? undefined : String(pkg.packageManager).split('@')[0];
     if (declared && !found.includes(declared)) found.push(declared);
     if (found.length > 1 || (declared && !Object.hasOwn(signatures, declared))) {
@@ -216,13 +222,12 @@ function managerIn(files, pkg, where) {
             'Resolve conflicting lockfiles or an unsupported packageManager in ' + join(where, 'package.json') + '.',
         );
     }
-    // Starters can ship pnpm build settings alongside an npm lockfile.
-    return found[0] ?? (files.has('pnpm-workspace.yaml') ? 'pnpm' : undefined);
+    return found[0] ?? (workspace ? 'pnpm' : undefined);
 }
 
 // Workspace members usually have no lockfile. Look up to the repository root, never outside it.
 function manager(dir, files, pkg) {
-    const own = managerIn(files, pkg, '.');
+    const own = managerIn(files, pkg, '.', dir);
     if (own) return own;
     const home = homedir();
     const parents = [];
@@ -247,7 +252,7 @@ function manager(dir, files, pkg) {
                 throw new Error('Fix the invalid ' + join(where, 'package.json') + ' in the workspace.');
             }
         }
-        const found = managerIn(names, root, where);
+        const found = managerIn(names, root, where, parent);
         if (found) return found;
     }
     return 'npm';
@@ -348,7 +353,7 @@ function railsSteps(ctx) {
     if (installed) {
         steps.push(
             manual(
-                'Check the Escalated version in Gemfile.lock. If using v0.7.18 with copied migrations, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated before migrating.',
+                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated before generating or running migrations.',
             ),
         );
     }
