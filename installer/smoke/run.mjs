@@ -11,7 +11,7 @@ import { hosts } from './hosts.mjs';
 const key = process.argv[2];
 assert(Object.hasOwn(hosts, key), 'Specify a supported framework');
 // The jobs migrate databases, so they run only in CI or in a throwaway container started with CI=1.
-assert(process.env.CI, 'Run this in CI, or with CI=1 in a throwaway container');
+assert(/^(1|true)$/i.test(process.env.CI ?? ''), 'Run this in CI, or with CI=1 in a throwaway container');
 // Inherited settings could still point to another database.
 for (const name of Object.keys(process.env)) {
     if (
