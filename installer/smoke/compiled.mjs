@@ -95,11 +95,13 @@ dependencies {
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import dev.escalated.config.EscalatedAutoConfiguration;
+import dev.escalated.ui.UiRoutes;
 @SpringBootApplication
 public class Host {
     public static void main(String[] args) {
         try (var context = SpringApplication.run(Host.class, args)) {
             context.getBean(EscalatedAutoConfiguration.class);
+            context.getBean(UiRoutes.class);
         }
     }
 }
@@ -110,7 +112,7 @@ public class Host {
                 'gradle',
                 '--no-daemon',
                 'bootRun',
-                '--args=--server.port=0 --spring.mail.host=127.0.0.1 --spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/host --spring.datasource.username=postgres --spring.datasource.password=smoke --escalated.enabled=true --escalated.broadcasting.enabled=true',
+                '--args=--server.port=0 --spring.mail.host=127.0.0.1 --spring.datasource.url=jdbc:postgresql://127.0.0.1:5432/host --spring.datasource.username=postgres --spring.datasource.password=smoke --escalated.enabled=true --escalated.broadcasting.enabled=true --escalated.ui.enabled=true',
             );
         },
     },

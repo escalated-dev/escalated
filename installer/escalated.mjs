@@ -360,7 +360,7 @@ function railsSteps(ctx) {
     if (installed) {
         steps.push(
             manual(
-                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated, or bundle install when Gemfile.lock does not list it yet, before generating or running migrations.',
+                'Check the Escalated version in Gemfile and Gemfile.lock. If using v0.7.18 or earlier, stop and update the Gemfile tag to v0.7.19 or later. Run bundle update escalated, or bundle install when Gemfile.lock does not list it yet, before generating or running migrations.',
             ),
         );
     }
@@ -534,7 +534,7 @@ function nodeSteps(ctx, key) {
     } else if (key === 'adonis') {
         steps.push(
             manual(
-                'Check the installed AdonisJS adapter. If using 0.7.17, stop and update to 0.7.18 or later before configuring. ' +
+                'Check the installed AdonisJS adapter. If using 0.7.17 or earlier, stop and update to 0.7.18 or later before configuring. ' +
                     'In previously copied migrations, replace ../../src/helpers/user_id_column.js with @escalated-dev/escalated-adonis/helpers/user_id_column.',
             ),
         );
@@ -653,8 +653,8 @@ function dotnetSteps(ctx) {
     } else {
         steps.push(
             manual(
-                'Check the installed Escalated package. Version 0.2.18 can migrate a temporary database. ' +
-                    'If affected, stop and upgrade before continuing. Verify the connection and tables in the host database.',
+                'Check the installed Escalated package. Version 0.2.18 and earlier can migrate a temporary database. ' +
+                    'If affected, stop and upgrade to 0.2.19 or later before continuing. Verify the connection and tables in the host database.',
             ),
         );
     }

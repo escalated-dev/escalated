@@ -87,6 +87,9 @@ Module({
             await next('node ace migration:run');
             await next('node ace escalated:doctor');
             run('node', 'ace', 'migration:status');
+            const query =
+                "new (require('better-sqlite3'))('tmp/db.sqlite3').prepare('SELECT reference FROM escalated_tickets').all()";
+            run('node', '-e', query);
         },
     },
 };
