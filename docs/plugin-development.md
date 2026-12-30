@@ -53,10 +53,7 @@ The backend framework (Laravel, Rails, Django, AdonisJS) loads `index.ts` via th
 
 ### Installing Plugins
 
-```bash
-npm install @escalated-dev/plugin-slack
-npm install @escalated-dev/plugin-jira
-```
+The runtime and the plugins are not on npm yet. Build them from their GitHub releases and install the packages in your project, as the [runtime installation guide](https://github.com/escalated-dev/escalated-plugin-runtime/blob/master/docs/installation.md) shows.
 
 ### Resources
 
