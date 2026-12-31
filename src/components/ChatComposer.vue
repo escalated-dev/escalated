@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, inject, onBeforeUnmount } from 'vue';
+import { ref, computed, inject, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from '../composables/useI18n';
 import MentionDropdown from './MentionDropdown.vue';
 import { useMentions } from '../composables/useMentions';
@@ -55,7 +55,22 @@ function handleMentionSelect(agent) {
 let lastTypingSent = 0;
 let typingTimer = null;
 
-onBeforeUnmount(() => window.clearTimeout(typingTimer));
+let sendVersion = 0;
+
+function resetSession() {
+    sendVersion++;
+    window.clearTimeout(typingTimer);
+    lastTypingSent = 0;
+    sendFailed.value = false;
+    submitting.value = false;
+    body.value = '';
+    files.value = [];
+    isNote.value = false;
+    closeMentions();
+}
+
+watch(() => props.sessionId, resetSession);
+onBeforeUnmount(resetSession);
 
 function onInput() {
     if (isNote.value || props.disabled) return;
@@ -116,6 +131,7 @@ function removeFile(index) {
 
 async function submit() {
     if (!body.value.trim() || submitting.value || props.disabled) return;
+    const version = ++sendVersion;
     sendFailed.value = false;
     submitting.value = true;
     window.clearTimeout(typingTimer);
@@ -139,16 +155,21 @@ async function submit() {
             });
             if (!response.ok) throw new Error('Send failed');
         } catch {
+            if (version !== sendVersion) return;
             sendFailed.value = true;
             submitting.value = false;
             return;
         }
     }
 
+    if (version !== sendVersion) return;
+    submitting.value = false;
+    if (body.value !== payload.body || isNote.value !== payload.is_internal_note || files.value !== payload.attachments)
+        return;
+    closeMentions();
     body.value = '';
     files.value = [];
     isNote.value = false;
-    submitting.value = false;
 
     // Re-focus textarea
     textareaRef.value?.focus();

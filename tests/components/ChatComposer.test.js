@@ -63,6 +63,38 @@ describe('ChatComposer', () => {
         }
     });
 
+    it.each([false, true])('preserves newer chat text if a send finishes late (switch=%s)', async (change) => {
+        let finish;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                () =>
+                    new Promise((resolve) => {
+                        finish = resolve;
+                    }),
+            ),
+        );
+        const wrapper = mountComposer({ sessionId: 1, sendEndpoint: '/messages' });
+        try {
+            const input = wrapper.get('textarea');
+            await input.setValue('Sending');
+            await input.trigger('keydown', { key: 'Enter' });
+            if (change) {
+                await wrapper.setProps({ sessionId: 2 });
+                expect(input.element.value).toBe('');
+            }
+            await input.setValue('Next');
+            finish({ ok: true });
+            await wrapper.vm.$nextTick();
+            await wrapper.vm.$nextTick();
+            expect(input.element.value).toBe('Next');
+            expect(wrapper.get('button[aria-label="Send message"]').element.disabled).toBe(false);
+        } finally {
+            wrapper.unmount();
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe('send on enter', () => {
         it('emits send event on Enter key', async () => {
             const wrapper = mountComposer();
