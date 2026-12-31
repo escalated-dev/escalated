@@ -55,6 +55,18 @@ for (const [name, page] of [
             expect(post.mock.calls[0][1].attachments.map((file) => file.name)).toEqual(['error.log']);
         });
 
+        it('names every field and opens the file picker from the keyboard', async () => {
+            for (const control of wrapper.get('form').findAll('input:not([type="file"]), textarea, select')) {
+                expect(wrapper.find(`label[for="${control.attributes('id')}"]`).exists()).toBe(true);
+            }
+            const click = vi.spyOn(wrapper.get('input[type="file"]').element, 'click').mockImplementation(() => {});
+            const zone = wrapper.get('[role="button"]');
+            expect(zone.attributes('tabindex')).toBe('0');
+            await zone.trigger('keydown', { key: 'Enter' });
+            await zone.trigger('keydown', { key: ' ' });
+            expect(click).toHaveBeenCalledTimes(2);
+        });
+
         it('shows why a file was refused', async () => {
             vi.spyOn(router, 'post').mockImplementation((url, data, options) => {
                 options.onError({ 'attachments.0': 'The file is too large.' });
@@ -63,7 +75,7 @@ for (const [name, page] of [
             await wrapper.get('form').trigger('submit');
             await flushPromises();
             await nextTick();
-            expect(wrapper.text()).toContain('The file is too large.');
+            expect(wrapper.get('[role="alert"]').text()).toBe('The file is too large.');
         });
     });
 }

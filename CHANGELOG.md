@@ -16,6 +16,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Success and error messages from the backend show on admin, customer and guest pages. Before, only the agent panel showed them. Inside your own Vue layout they are still yours to show, from `page.props.flash`.
 - Files added to a new ticket by a customer or guest are sent with it and listed on the form. Before, they were dropped without a message. A refused file shows the reason.
 - Fields on the customer and guest ticket pages have names that screen readers read out, field errors are announced, and files can be added with the keyboard.
+- A refused reply or rating on a ticket page says why. Before, nothing happened.
 
 ## [0.12.16] - 2026-12-30
 
