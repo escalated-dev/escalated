@@ -51,8 +51,14 @@ async function load(next = 1) {
         });
         if (mine !== request) return;
         const rows = Array.isArray(data?.data) ? data.data : [];
-        items.value =
-            next === 1 ? rows : [...items.value, ...rows.filter((row) => !items.value.some((i) => i.id === row.id))];
+        const combined = next === 1 ? [] : [...items.value];
+        const seen = new Set(combined.map((row) => row.id));
+        for (const row of rows) {
+            if (row?.id == null || seen.has(row.id)) continue;
+            seen.add(row.id);
+            combined.push(row);
+        }
+        items.value = combined;
         page.value = data?.meta?.current_page ?? next;
         lastPage.value = data?.meta?.last_page ?? next;
         setCount(data?.unread_count);

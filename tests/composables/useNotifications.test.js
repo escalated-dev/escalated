@@ -27,6 +27,14 @@ afterEach(() => {
 });
 
 describe('notification feed', () => {
+    it('keeps one entry in server order across overlapping pages', async () => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 1 }, { id: 1 }, { id: 2 }], meta: { last_page: 2 } }));
+        await feed.load();
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 2 }, null, { id: 3 }, { id: 3 }] }));
+        await feed.loadMore();
+        expect(feed.items.value.map((i) => i.id)).toEqual([1, 2, 3]);
+    });
+
     it('keeps already-read broadcasts out of the unread view', async () => {
         fetch.mockResolvedValueOnce(result({ data: [], unread_count: 0 }));
         await feed.setUnreadOnly(true);
