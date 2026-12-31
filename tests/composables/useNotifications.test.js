@@ -27,6 +27,15 @@ afterEach(() => {
 });
 
 describe('notification feed', () => {
+    it('counts a replayed notification only once before the feed is opened', () => {
+        feed.receive({ id: 'a' });
+        feed.receive({ id: 'a' });
+        expect(feed.unreadCount.value).toBe(1);
+        resetNotifications();
+        feed.receive({ id: 'a' });
+        expect(feed.unreadCount.value).toBe(1);
+    });
+
     it.each([
         [true, true],
         [false, true],

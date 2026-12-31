@@ -19,6 +19,8 @@ const failed = ref(false);
 const unreadOnly = ref(false);
 let request = 0;
 let generation = 0;
+// The popover may never have been opened, so items alone cannot deduplicate broadcasts.
+const recentIds = new Set();
 
 function setCount(value) {
     if (typeof value === 'number' && value >= 0) unreadCount.value = value;
@@ -108,7 +110,9 @@ async function markAllRead() {
 
 /** A notification broadcast on the agent's channel. */
 function receive(item) {
-    if (!item || item.id === undefined) return;
+    if (!item || item.id == null || recentIds.has(item.id)) return;
+    recentIds.add(item.id);
+    if (recentIds.size > 200) recentIds.delete(recentIds.values().next().value);
     if (!items.value.some((i) => i.id === item.id)) {
         if (page.value > 0) items.value = [item, ...items.value];
         if (!item.read_at) setCount(unreadCount.value + 1);
@@ -125,6 +129,7 @@ function setUnreadOnly(value) {
 
 export function resetNotifications() {
     generation++;
+    recentIds.clear();
     unreadCount.value = 0;
     items.value = [];
     page.value = 0;
