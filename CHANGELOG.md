@@ -21,6 +21,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - A backend message is no longer shown again each time the page refreshes part of its data, such as the inbox counts.
 - The import progress page follows an import again after it is resumed or cancelled, without a reload.
 - An import that could not start can be started again and says why, and the import credential boxes have names that screen readers read out.
+- Copying a guest ticket link or a new API token says when the browser refused, as it does without HTTPS.
 
 ## [0.12.16] - 2026-12-30
 

@@ -14,6 +14,7 @@ const isResolved = ['resolved', 'closed'].includes(props.ticket.status);
 
 const replyForm = useForm({ body: '', attachments: [] });
 const showCopied = ref(false);
+const copyFailed = ref(false);
 
 function submitReply() {
     replyForm.post(route('escalated.guest.tickets.reply', props.token), {
@@ -21,10 +22,16 @@ function submitReply() {
     });
 }
 
-function copyLink() {
-    navigator.clipboard.writeText(window.location.href);
-    showCopied.value = true;
-    setTimeout(() => (showCopied.value = false), 2000);
+async function copyLink() {
+    copyFailed.value = false;
+    try {
+        await navigator.clipboard.writeText(window.location.href);
+        showCopied.value = true;
+        setTimeout(() => (showCopied.value = false), 2000);
+    } catch {
+        // No clipboard (it needs HTTPS), or the browser refused.
+        copyFailed.value = true;
+    }
 }
 </script>
 
@@ -51,6 +58,9 @@ function copyLink() {
                         <p class="text-sm font-medium text-amber-800">Bookmark this page</p>
                         <p class="mt-0.5 text-xs text-amber-600">
                             This is your private link to view and reply to this ticket.
+                        </p>
+                        <p v-if="copyFailed" role="alert" class="mt-1 text-xs font-medium text-amber-800">
+                            Could not copy the link. Copy it from the address bar.
                         </p>
                         <p v-if="ticket.guest_access_expires_at" class="mt-1 text-xs text-amber-600">
                             Expires {{ new Date(ticket.guest_access_expires_at).toLocaleString() }}.
