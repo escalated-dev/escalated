@@ -18,6 +18,7 @@ const loading = ref(false);
 const failed = ref(false);
 const unreadOnly = ref(false);
 let request = 0;
+let generation = 0;
 
 function setCount(value) {
     if (typeof value === 'number' && value >= 0) unreadCount.value = value;
@@ -64,14 +65,17 @@ async function markRead(item) {
     if (!item || item.read_at) return;
     const url = notificationRoutes().read(item.id);
     if (!url) return;
+    const mine = generation;
     const readAt = new Date().toISOString();
     item.read_at = readAt;
     setCount(Math.max(0, unreadCount.value - 1));
     try {
         const data = await requestJson(url, { method: 'POST', body: {} });
+        if (mine !== generation) return false;
         setCount(data?.unread_count);
         if (unreadOnly.value) items.value = items.value.filter((i) => i.id !== item.id);
     } catch {
+        if (mine !== generation) return;
         item.read_at = null;
         setCount(unreadCount.value + 1);
     }
@@ -80,6 +84,7 @@ async function markRead(item) {
 async function markAllRead() {
     const url = notificationRoutes().readAll;
     if (!url) return false;
+    const mine = generation;
     const before = items.value.map((item) => [item, item.read_at]);
     const now = new Date().toISOString();
     items.value.forEach((item) => {
@@ -89,10 +94,12 @@ async function markAllRead() {
     setCount(0);
     try {
         const data = await requestJson(url, { method: 'POST', body: {} });
+        if (mine !== generation) return false;
         setCount(data?.unread_count);
         if (unreadOnly.value) items.value = [];
         return true;
     } catch {
+        if (mine !== generation) return false;
         before.forEach(([item, readAt]) => (item.read_at = readAt));
         setCount(count);
         return false;
@@ -117,6 +124,7 @@ function setUnreadOnly(value) {
 }
 
 export function resetNotifications() {
+    generation++;
     unreadCount.value = 0;
     items.value = [];
     page.value = 0;
