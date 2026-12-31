@@ -282,6 +282,7 @@ function sendTyping() {
 }
 
 function onKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
     if (mentionActive.value && mentionDropdownRef.value?.onKeydown(event)) return;
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();

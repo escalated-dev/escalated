@@ -92,6 +92,13 @@ describe('Composer', () => {
         expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBeNull();
     });
 
+    it('never sends while the agent is committing an input method candidate', async () => {
+        mountComposer();
+        await input().setValue('こんにちは');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true, isComposing: true });
+        expect(post).not.toHaveBeenCalled();
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');
