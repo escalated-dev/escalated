@@ -79,6 +79,14 @@ function setMode(mode, notify = true) {
     nextTick(autosize);
 }
 
+function onTabKeydown(event) {
+    if (!canReply.value || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const note = event.key === 'End' || (event.key !== 'Home' && !isNote.value);
+    setMode(note ? 'note' : 'reply');
+    nextTick(() => rootRef.value?.querySelector('[role="tab"][aria-selected="true"]')?.focus());
+}
+
 // --- Drafts ----------------------------------------------------------------
 function storage() {
     try {
@@ -641,11 +649,13 @@ const toolButton =
             role="tablist"
             :aria-label="t('agent_panel.composer.label')"
             class="flex items-center gap-1 border-b border-[var(--esc-panel-border)] px-2"
+            @keydown="onTabKeydown"
         >
             <button
                 v-if="canReply"
                 type="button"
                 role="tab"
+                :tabindex="isNote ? -1 : 0"
                 :aria-selected="!isNote ? 'true' : 'false'"
                 :class="[
                     'relative shrink-0 whitespace-nowrap px-2.5 py-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--esc-panel-accent)]',
@@ -661,6 +671,7 @@ const toolButton =
             <button
                 type="button"
                 role="tab"
+                :tabindex="isNote ? 0 : -1"
                 :aria-selected="isNote ? 'true' : 'false'"
                 :class="[
                     'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--esc-panel-accent)]',

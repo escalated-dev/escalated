@@ -163,6 +163,19 @@ describe('Composer', () => {
         }
     });
 
+    it('moves tab focus and restores the selected draft with arrow and Home keys', async () => {
+        mountComposer();
+        await input().setValue('Reply draft');
+        const [reply, note] = wrapper.findAll('[role="tab"]');
+        expect(note.element.tabIndex).toBe(-1);
+        await reply.trigger('keydown', { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(note.element);
+        expect(input().element.value).toBe('');
+        await note.trigger('keydown', { key: 'Home' });
+        expect(document.activeElement).toBe(reply.element);
+        expect(input().element.value).toBe('Reply draft');
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');
