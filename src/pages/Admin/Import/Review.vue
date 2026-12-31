@@ -1,6 +1,5 @@
 <script setup>
 import EscalatedLayout from '../../../components/EscalatedLayout.vue';
-import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
@@ -13,10 +12,7 @@ const form = useForm({
     field_mappings: props.field_mappings,
 });
 
-const submitting = ref(false);
-
 function startImport() {
-    submitting.value = true;
     form.post(route('escalated.admin.import.start', props.platform));
 }
 </script>
@@ -59,6 +55,10 @@ function startImport() {
                 </p>
             </div>
 
+            <div v-if="Object.keys(form.errors).length" role="alert" class="space-y-1 text-sm text-red-400">
+                <p v-for="(message, field) in form.errors" :key="field">{{ message }}</p>
+            </div>
+
             <div class="flex justify-end gap-3">
                 <button
                     class="rounded-lg border border-[var(--esc-panel-border)] px-4 py-2 text-sm font-medium text-[var(--esc-panel-text)] hover:bg-[var(--esc-panel-hover)]"
@@ -67,11 +67,11 @@ function startImport() {
                     Cancel
                 </button>
                 <button
-                    :disabled="submitting"
+                    :disabled="form.processing"
                     class="rounded-lg bg-gradient-to-r from-[var(--esc-panel-accent)] to-[var(--esc-panel-accent-secondary)] px-6 py-2 text-sm font-medium text-white disabled:opacity-50"
                     @click="startImport"
                 >
-                    {{ submitting ? 'Starting...' : 'Start Import' }}
+                    {{ form.processing ? 'Starting...' : 'Start Import' }}
                 </button>
             </div>
         </div>

@@ -57,14 +57,26 @@ function proceed() {
 
             <div class="space-y-4 rounded-xl border border-[var(--esc-panel-border)] bg-[var(--esc-panel-surface)] p-6">
                 <div v-for="field in credential_fields" :key="field.name">
-                    <label class="mb-1 block text-sm font-medium text-[var(--esc-panel-text)]">{{ field.label }}</label>
+                    <label
+                        :for="`import-${field.name}`"
+                        class="mb-1 block text-sm font-medium text-[var(--esc-panel-text)]"
+                        >{{ field.label }}</label
+                    >
                     <input
+                        :id="`import-${field.name}`"
                         v-model="credentials[field.name]"
+                        :aria-describedby="field.help ? `import-${field.name}-help` : undefined"
                         :type="field.type || 'text'"
                         :placeholder="field.help || ''"
                         class="w-full rounded-lg border border-[var(--esc-panel-border-input)] bg-[var(--esc-panel-surface-alt)] px-3 py-2 text-sm text-[var(--esc-panel-text-secondary)] focus:border-[var(--esc-panel-border-input)] focus:outline-none focus:ring-1 focus:ring-[var(--esc-panel-border-input)]"
                     />
-                    <p v-if="field.help" class="mt-1 text-xs text-[var(--esc-panel-text-muted)]">{{ field.help }}</p>
+                    <p
+                        v-if="field.help"
+                        :id="`import-${field.name}-help`"
+                        class="mt-1 text-xs text-[var(--esc-panel-text-muted)]"
+                    >
+                        {{ field.help }}
+                    </p>
                 </div>
             </div>
 
@@ -78,8 +90,10 @@ function proceed() {
                     {{ testing ? 'Testing...' : 'Test Connection' }}
                 </button>
 
-                <span v-if="testResult === 'success'" class="text-sm text-green-400">Connected successfully</span>
-                <span v-else-if="testResult" class="text-sm text-red-400">{{ testResult }}</span>
+                <span v-if="testResult === 'success'" role="status" class="text-sm text-green-400"
+                    >Connected successfully</span
+                >
+                <span v-else-if="testResult" role="alert" class="text-sm text-red-400">{{ testResult }}</span>
             </div>
 
             <!-- Proceed -->
