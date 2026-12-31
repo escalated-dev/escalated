@@ -81,6 +81,7 @@ async function sendTypingIndicator() {
 }
 
 function handleKeydown(e) {
+    if (e.isComposing || e.keyCode === 229) return;
     // Let mention dropdown handle keys first
     if (mentionActive.value && mentionDropdownRef.value) {
         const handled = mentionDropdownRef.value.onKeydown(e);

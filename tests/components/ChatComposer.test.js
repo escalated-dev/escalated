@@ -17,6 +17,14 @@ function mountComposer(props = {}, dark = false) {
 }
 
 describe('ChatComposer', () => {
+    it('keeps text when Enter confirms an IME candidate', async () => {
+        const wrapper = mountComposer();
+        await wrapper.get('textarea').setValue('こんにちは');
+        await wrapper.get('textarea').trigger('keydown', { key: 'Enter', isComposing: true });
+        expect(wrapper.emitted('send')).toBeUndefined();
+        expect(wrapper.get('textarea').element.value).toBe('こんにちは');
+    });
+
     describe('send on enter', () => {
         it('emits send event on Enter key', async () => {
             const wrapper = mountComposer();
