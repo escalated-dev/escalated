@@ -27,6 +27,76 @@ afterEach(() => {
 });
 
 describe('notification feed', () => {
+    it.each([true, false])('waits for a second mark-all before restoring older items (ok=%s)', async (ok) => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 'old' }], unread_count: 1 }));
+        await feed.load();
+        const finishFirst = pending();
+        const first = feed.markAllRead();
+        feed.receive({ id: 'new' });
+        const finishSecond = pending();
+        const second = feed.markAllRead();
+        finishFirst({ ok: false, status: 503 });
+        await first;
+        expect(feed.unreadCount.value).toBe(0);
+        finishSecond(ok ? result({ unread_count: 0 }) : { ok: false, status: 503 });
+        await second;
+        expect(feed.items.value.filter((item) => !item.read_at)).toHaveLength(ok ? 0 : 2);
+        expect(feed.unreadCount.value).toBe(ok ? 0 : 2);
+    });
+
+    it('does not roll back a later successful mark-all when the first request fails', async () => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 'old' }], unread_count: 1 }));
+        await feed.load();
+        const finish = pending();
+        const first = feed.markAllRead();
+        feed.receive({ id: 'new' });
+        fetch.mockResolvedValueOnce(result({ unread_count: 0 }));
+        await feed.markAllRead();
+        finish({ ok: false, status: 503 });
+        await first;
+        expect(feed.items.value.every((item) => item.read_at)).toBe(true);
+        expect(feed.unreadCount.value).toBe(0);
+    });
+
+    it.each([true, false])('does not count a broadcast already read during mark-all (ok=%s)', async (ok) => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 'old' }], unread_count: 1 }));
+        await feed.setUnreadOnly(true);
+        const finish = pending();
+        const request = feed.markAllRead();
+        feed.receive({ id: 'first' });
+        feed.receive({ id: 'second' });
+        fetch.mockResolvedValueOnce(result({ unread_count: ok ? 1 : 2 }));
+        await feed.markRead(feed.items.value[0]);
+        finish(ok ? result({ unread_count: 0 }) : { ok: false, status: 503 });
+        await request;
+        expect(feed.items.value.map((item) => item.id)).toEqual(ok ? ['first'] : ['first', 'old']);
+        expect(feed.unreadCount.value).toBe(ok ? 1 : 2);
+    });
+
+    it('does not let a late mark-all result resurrect a newer read broadcast', async () => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 'old' }], unread_count: 1 }));
+        await feed.load();
+        const finish = pending();
+        const request = feed.markAllRead();
+        feed.receive({ id: 'new' });
+        fetch.mockResolvedValueOnce(result({ unread_count: 0 }));
+        await feed.markRead(feed.items.value[0]);
+        finish(result({ unread_count: 1 }));
+        await request;
+        expect(feed.items.value.every((item) => item.read_at)).toBe(true);
+        expect(feed.unreadCount.value).toBe(0);
+    });
+
+    it('does not lose a live alert when an earlier single read completes', async () => {
+        count(1);
+        const finish = pending();
+        const request = feed.markRead({ id: 'old' });
+        feed.receive({ id: 'new' });
+        finish(result({ unread_count: 0 }));
+        await request;
+        expect(feed.unreadCount.value).toBe(1);
+    });
+
     it.each([true, false])('retains newer broadcasts during mark-all (ok=%s)', async (ok) => {
         fetch.mockResolvedValueOnce(result({ data: [{ id: 'old' }], unread_count: 1 }));
         await feed.setUnreadOnly(true);

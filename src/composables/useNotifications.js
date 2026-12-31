@@ -21,7 +21,10 @@ let request = 0;
 let generation = 0;
 // The popover may never have been opened, so items alone cannot deduplicate broadcasts.
 const recentIds = new Set();
-let receivedUnread = 0;
+// An older acknowledgement must not overwrite a newer read or broadcast.
+let countRevision = 0;
+let lastBulkSuccess = 0;
+const pendingBulkReads = new Set();
 
 function setCount(value) {
     if (typeof value === 'number' && value >= 0) unreadCount.value = value;
@@ -70,23 +73,40 @@ async function load(next = 1) {
     }
 }
 
+function rollbackRead(revision, changed, count, arrivals) {
+    if (revision < lastBulkSuccess) return;
+    // A later mark-all covers these items too. Restore them only if it also fails.
+    for (const pending of pendingBulkReads) {
+        if (pending.revision > revision) {
+            pending.changed.push(...changed);
+            pending.count += count;
+            return;
+        }
+    }
+    countRevision++;
+    for (const item of changed) item.read_at = null;
+    // During a bulk read a new arrival can itself be read before the request finishes.
+    const remaining = arrivals ? arrivals.filter((item) => !item.read_at).length : unreadCount.value;
+    setCount(Math.max(unreadCount.value, count + remaining));
+}
+
 async function markRead(item) {
     if (!item || item.read_at) return;
     const url = notificationRoutes().read(item.id);
     if (!url) return;
     const mine = generation;
+    const revision = ++countRevision;
     const readAt = new Date().toISOString();
     item.read_at = readAt;
     setCount(Math.max(0, unreadCount.value - 1));
     try {
         const data = await requestJson(url, { method: 'POST', body: {} });
         if (mine !== generation) return false;
-        setCount(data?.unread_count);
+        // During a bulk read the server may still include the old unread items.
+        if (revision === countRevision && !pendingBulkReads.size) setCount(data?.unread_count);
         if (unreadOnly.value) items.value = items.value.filter((i) => i.id !== item.id);
     } catch {
-        if (mine !== generation) return;
-        item.read_at = null;
-        setCount(unreadCount.value + 1);
+        if (mine === generation) rollbackRead(revision, [item], 1);
     }
 }
 
@@ -94,29 +114,29 @@ async function markAllRead() {
     const url = notificationRoutes().readAll;
     if (!url) return false;
     const mine = generation;
-    const initialReceived = receivedUnread;
-    const before = items.value.map((item) => [item, item.read_at]);
+    const revision = ++countRevision;
+    const marked = new Set(items.value.map((item) => item.id));
+    const changed = items.value.filter((item) => !item.read_at);
+    const pending = { revision, changed, count: unreadCount.value, arrivals: [] };
+    pendingBulkReads.add(pending);
     const now = new Date().toISOString();
-    items.value.forEach((item) => {
-        if (!item.read_at) item.read_at = now;
-    });
-    const count = unreadCount.value;
+    for (const item of changed) item.read_at = now;
     setCount(0);
     try {
         const data = await requestJson(url, { method: 'POST', body: {} });
         if (mine !== generation) return false;
-        setCount(Math.max(data?.unread_count ?? unreadCount.value, receivedUnread - initialReceived));
+        lastBulkSuccess = Math.max(lastBulkSuccess, revision);
+        if (revision === countRevision) setCount(data?.unread_count);
         if (unreadOnly.value) {
-            const marked = new Set(before.map(([item]) => item.id));
             items.value = items.value.filter((item) => !marked.has(item.id));
             setCount(Math.max(unreadCount.value, items.value.filter((item) => !item.read_at).length));
         }
         return true;
     } catch {
-        if (mine !== generation) return false;
-        before.forEach(([item, readAt]) => (item.read_at = readAt));
-        setCount(Math.max(unreadCount.value, count + (receivedUnread - initialReceived)));
+        if (mine === generation) rollbackRead(revision, changed, pending.count, pending.arrivals);
         return false;
+    } finally {
+        pendingBulkReads.delete(pending);
     }
 }
 
@@ -128,7 +148,8 @@ function receive(item) {
     if (!items.value.some((i) => i.id === item.id)) {
         if (page.value > 0 && (!unreadOnly.value || !item.read_at)) items.value = [item, ...items.value];
         if (!item.read_at) {
-            receivedUnread++;
+            countRevision++;
+            for (const pending of pendingBulkReads) pending.arrivals.push(item);
             setCount(unreadCount.value + 1);
         }
     }
@@ -145,7 +166,9 @@ function setUnreadOnly(value) {
 export function resetNotifications() {
     generation++;
     recentIds.clear();
-    receivedUnread = 0;
+    pendingBulkReads.clear();
+    countRevision = 0;
+    lastBulkSuccess = 0;
     unreadCount.value = 0;
     items.value = [];
     page.value = 0;
