@@ -60,8 +60,12 @@ function onKeydown(event) {
         list[index < 0 ? 0 : (index + 1) % list.length]?.focus();
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        if (index <= 0) input.value?.focus();
+        if (index < 0) list.at(-1)?.focus();
+        else if (index === 0) input.value?.focus();
         else list[index - 1]?.focus();
+    } else if (index >= 0 && (event.key === 'Home' || event.key === 'End')) {
+        event.preventDefault();
+        list.at(event.key === 'Home' ? 0 : -1)?.focus();
     } else if (event.key === 'Tab') {
         close();
     }

@@ -15,6 +15,19 @@ function picker(modelValue = []) {
 afterEach(() => wrapper?.unmount());
 
 describe('TagPicker', () => {
+    it('can jump to either edge of the menu without stealing text editing keys', async () => {
+        const input = picker();
+        input.element.focus();
+        await input.trigger('keydown', { key: 'End' });
+        expect(document.activeElement).toBe(input.element);
+        await input.trigger('keydown', { key: 'ArrowUp' });
+        const rows = wrapper.findAll('button');
+        expect(document.activeElement).toBe(rows[2].element);
+        await rows[2].trigger('keydown', { key: 'Home' });
+        expect(document.activeElement).toBe(rows[0].element);
+        await rows[0].trigger('keydown', { key: 'End' });
+        expect(document.activeElement).toBe(rows[2].element);
+    });
     it('toggles the first match with Enter without closing the picker', async () => {
         const input = picker([1]);
         await input.setValue('ret');
