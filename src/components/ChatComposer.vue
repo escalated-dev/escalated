@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, inject } from 'vue';
+import { ref, computed, inject, onBeforeUnmount } from 'vue';
 import { useI18n } from '../composables/useI18n';
 import MentionDropdown from './MentionDropdown.vue';
 import { useMentions } from '../composables/useMentions';
@@ -54,7 +54,10 @@ function handleMentionSelect(agent) {
 let lastTypingSent = 0;
 let typingTimer = null;
 
+onBeforeUnmount(() => window.clearTimeout(typingTimer));
+
 function onInput() {
+    if (isNote.value || props.disabled) return;
     emit('typing');
     if (!props.typingEndpoint) return;
     const now = Date.now();

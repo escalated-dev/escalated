@@ -25,6 +25,20 @@ describe('ChatComposer', () => {
         expect(wrapper.get('textarea').element.value).toBe('こんにちは');
     });
 
+    it('does not broadcast internal note activity to the chat', async () => {
+        vi.stubGlobal('fetch', vi.fn());
+        const wrapper = mountComposer({ allowNotes: true, typingEndpoint: '/typing' });
+        try {
+            await wrapper.get('button[aria-label="Internal note"]').trigger('click');
+            await wrapper.get('textarea').setValue('Internal');
+            expect(wrapper.emitted('typing')).toBeUndefined();
+            expect(fetch).not.toHaveBeenCalled();
+        } finally {
+            wrapper.unmount();
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe('send on enter', () => {
         it('emits send event on Enter key', async () => {
             const wrapper = mountComposer();
