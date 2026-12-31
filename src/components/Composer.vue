@@ -59,21 +59,22 @@ const canReply = computed(() => !props.notesOnly && !!props.replyAction);
 const currentMode = ref(canReply.value ? props.mode : 'note');
 const isNote = computed(() => currentMode.value === 'note');
 
-watch(
-    () => props.mode,
-    (mode) => {
-        currentMode.value = canReply.value ? mode : 'note';
-    },
-);
+// Keep unsaved text available even for hosts that do not provide a storage key.
+const modeDrafts = new Map();
 
-function setMode(mode) {
-    if (mode === 'reply' && !canReply.value) return;
+function setMode(mode, notify = true) {
+    if (mode === currentMode.value || (mode === 'reply' && !canReply.value)) return;
     saveDraft();
+    modeDrafts.set(currentMode.value, body.value);
+    closeMentions();
     aiUndo.value = null;
     aiError.value = '';
+    sendError.value = '';
     currentMode.value = mode;
-    emit('update:mode', mode);
-    body.value = loadDraft();
+    body.value = modeDrafts.get(mode) ?? loadDraft();
+    draftSaved.value = !!body.value && body.value === loadDraft();
+    if (notify) emit('update:mode', mode);
+    nextTick(autosize);
 }
 
 // --- Drafts ----------------------------------------------------------------
@@ -148,6 +149,7 @@ watch(
     () => props.draftKey,
     (_, previousTicket) => {
         if (draftTimer) saveDraft(storageKey(currentMode.value, previousTicket));
+        modeDrafts.clear();
         closeMentions();
         aiUndo.value = null;
         aiError.value = '';
@@ -157,6 +159,9 @@ watch(
         files.value = [];
     },
 );
+
+// Restore the new ticket before changing mode when the host updates both.
+watch([() => props.mode, canReply], ([mode, allowed]) => setMode(allowed ? mode : 'note', false));
 
 onBeforeUnmount(() => {
     if (draftTimer) saveDraft();

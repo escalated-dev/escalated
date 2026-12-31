@@ -68,6 +68,30 @@ describe('Composer', () => {
         expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBe('Other draft');
     });
 
+    it('restores text on host mode changes even without a local storage key', async () => {
+        mountComposer({ draftKey: '' });
+        await input().setValue('Visible reply');
+        await wrapper.get('[data-testid="esc-composer-reply-tab"]').trigger('click');
+        expect(input().element.value).toBe('Visible reply');
+        await wrapper.setProps({ mode: 'note' });
+        expect(input().element.value).toBe('');
+        await input().setValue('My internal note');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('Visible reply');
+        await wrapper.setProps({ notesOnly: true });
+        expect(input().element.value).toBe('My internal note');
+        expect(wrapper.emitted('update:mode')).toBeUndefined();
+    });
+
+    it('changes the ticket and mode together without writing the outgoing draft into the new ticket', async () => {
+        mountComposer();
+        await input().setValue('Old reply');
+        await wrapper.setProps({ mode: 'note', draftKey: 'ESC-2' });
+        expect(input().element.value).toBe('');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('Old reply');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBeNull();
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');
