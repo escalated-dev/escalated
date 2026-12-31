@@ -43,6 +43,12 @@ function items() {
 }
 
 function onKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.target === input.value && event.key === 'Enter') {
+        event.preventDefault();
+        if (shown.value.length) toggle(shown.value[0]);
+        return;
+    }
     const list = items();
     const index = list.indexOf(document.activeElement);
     if (event.key === 'Escape') {
