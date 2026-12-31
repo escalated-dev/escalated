@@ -30,6 +30,19 @@ async function type(value) {
 }
 
 describe('KnowledgePanel', () => {
+    it('exposes panel visibility and announces a failed lookup', async () => {
+        wrapper = mount(KnowledgePanel, { props: { ticketReference: 'ESC-1', searchUrl: '/kb' } });
+        const toggle = wrapper.get('button');
+        expect(toggle.attributes('type')).toBe('button');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        await toggle.trigger('click');
+        fetch.mockResolvedValueOnce({ ok: false, status: 503 });
+        await type('report');
+        expect(wrapper.get('[role="alert"]').text()).toBeTruthy();
+    });
+
     it('runs an immediate search only once when Enter is pressed', async () => {
         wrapper = mount(KnowledgePanel, { props: { ticketReference: 'ESC-1', searchUrl: '/kb' } });
         const input = wrapper.get('input');

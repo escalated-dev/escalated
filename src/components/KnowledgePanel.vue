@@ -48,7 +48,9 @@ function quoteArticle(article) {
         data-testid="esc-knowledge-panel"
     >
         <button
+            type="button"
             class="flex w-full items-center justify-between text-sm font-semibold text-neutral-200"
+            :aria-expanded="expanded"
             @click="expanded = !expanded"
         >
             <span>Knowledge Base</span>
@@ -74,7 +76,7 @@ function quoteArticle(article) {
                 @input="onSearch"
             />
 
-            <div v-if="loading" class="text-xs text-neutral-500">Searching...</div>
+            <div v-if="loading" role="status" class="text-xs text-neutral-500">Searching...</div>
 
             <div v-else-if="results.length" class="space-y-2">
                 <div
@@ -90,12 +92,14 @@ function quoteArticle(article) {
                     <div v-if="!article.internal" class="mt-2 flex gap-2">
                         <button
                             v-if="article.url"
+                            type="button"
                             class="rounded px-2 py-0.5 text-[10px] font-medium text-cyan-400 ring-1 ring-cyan-500/20 transition-colors hover:bg-cyan-500/10"
                             @click="insertLink(article)"
                         >
                             Insert Link
                         </button>
                         <button
+                            type="button"
                             class="rounded px-2 py-0.5 text-[10px] font-medium text-violet-400 ring-1 ring-violet-500/20 transition-colors hover:bg-violet-500/10"
                             @click="quoteArticle(article)"
                         >
@@ -105,9 +109,15 @@ function quoteArticle(article) {
                 </div>
             </div>
 
-            <div v-else-if="failed" class="text-xs text-neutral-500">{{ t('knowledge_panel.search_failed') }}</div>
+            <div v-else-if="failed" role="alert" class="text-xs text-neutral-500">
+                {{ t('knowledge_panel.search_failed') }}
+            </div>
 
-            <div v-else-if="searched && searchTerm.trim().length >= KB_MIN_QUERY" class="text-xs text-neutral-500">
+            <div
+                v-else-if="searched && searchTerm.trim().length >= KB_MIN_QUERY"
+                role="status"
+                class="text-xs text-neutral-500"
+            >
                 No articles found.
             </div>
 
