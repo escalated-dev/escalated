@@ -450,7 +450,11 @@ function submit(thenStatus = null) {
         preserveScroll: true,
         onSuccess: (result) => {
             const flash = readFlash(result);
-            if (!flash.success && !flash.message && !flash.error) {
+            if (flash.error) {
+                sendError.value = typeof flash.error === 'string' ? flash.error : t('agent_panel.composer.send_failed');
+                return;
+            }
+            if (!flash.success && !flash.message) {
                 toast(mode === 'note' ? t('agent_panel.toast.note_added') : t('agent_panel.toast.reply_sent'));
             }
             body.value = '';

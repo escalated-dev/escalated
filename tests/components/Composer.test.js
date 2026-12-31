@@ -99,6 +99,18 @@ describe('Composer', () => {
         expect(post).not.toHaveBeenCalled();
     });
 
+    it('keeps the draft and skips resolving when a redirect reports a failure', async () => {
+        mountComposer();
+        await input().setValue('Keep this reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true });
+        post.mock.calls[0][2].onSuccess({ props: { flash: { error: 'Ticket is closed' } } });
+        await nextTick();
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(input().element.value).toBe('Keep this reply');
+        expect(wrapper.text()).toContain('Ticket is closed');
+        expect(wrapper.emitted('sent')).toBeUndefined();
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');
