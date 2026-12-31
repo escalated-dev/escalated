@@ -146,6 +146,23 @@ describe('Composer', () => {
         expect(input().element.value).toBe('');
     });
 
+    it('does not claim to save when storage is blocked', async () => {
+        vi.useFakeTimers();
+        const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+            throw new Error('Unavailable');
+        });
+        try {
+            mountComposer();
+            await input().setValue('Keep me');
+            vi.advanceTimersByTime(600);
+            await nextTick();
+            expect(wrapper.text()).not.toContain('Draft saved');
+            expect(input().element.value).toBe('Keep me');
+        } finally {
+            blocked.mockRestore();
+        }
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');

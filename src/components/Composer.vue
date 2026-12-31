@@ -108,10 +108,12 @@ let draftTimer = null;
 function saveDraft(key = storageKey()) {
     clearTimeout(draftTimer);
     draftTimer = null;
-    if (!key) return;
+    draftSaved.value = false;
+    const target = storage();
+    if (!key || !target) return;
     try {
-        if (body.value.trim()) storage()?.setItem(key, body.value);
-        else storage()?.removeItem(key);
+        if (body.value.trim()) target.setItem(key, body.value);
+        else target.removeItem(key);
         draftSaved.value = !!body.value.trim();
     } catch {
         // storage full or blocked: the text stays in the box
