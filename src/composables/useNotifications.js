@@ -21,6 +21,7 @@ let request = 0;
 let generation = 0;
 // The popover may never have been opened, so items alone cannot deduplicate broadcasts.
 const recentIds = new Set();
+let receivedUnread = 0;
 
 function setCount(value) {
     if (typeof value === 'number' && value >= 0) unreadCount.value = value;
@@ -93,6 +94,7 @@ async function markAllRead() {
     const url = notificationRoutes().readAll;
     if (!url) return false;
     const mine = generation;
+    const initialReceived = receivedUnread;
     const before = items.value.map((item) => [item, item.read_at]);
     const now = new Date().toISOString();
     items.value.forEach((item) => {
@@ -103,13 +105,17 @@ async function markAllRead() {
     try {
         const data = await requestJson(url, { method: 'POST', body: {} });
         if (mine !== generation) return false;
-        setCount(data?.unread_count);
-        if (unreadOnly.value) items.value = [];
+        setCount(Math.max(data?.unread_count ?? unreadCount.value, receivedUnread - initialReceived));
+        if (unreadOnly.value) {
+            const marked = new Set(before.map(([item]) => item.id));
+            items.value = items.value.filter((item) => !marked.has(item.id));
+            setCount(Math.max(unreadCount.value, items.value.filter((item) => !item.read_at).length));
+        }
         return true;
     } catch {
         if (mine !== generation) return false;
         before.forEach(([item, readAt]) => (item.read_at = readAt));
-        setCount(count);
+        setCount(Math.max(unreadCount.value, count + (receivedUnread - initialReceived)));
         return false;
     }
 }
@@ -121,7 +127,10 @@ function receive(item) {
     if (recentIds.size > 200) recentIds.delete(recentIds.values().next().value);
     if (!items.value.some((i) => i.id === item.id)) {
         if (page.value > 0 && (!unreadOnly.value || !item.read_at)) items.value = [item, ...items.value];
-        if (!item.read_at) setCount(unreadCount.value + 1);
+        if (!item.read_at) {
+            receivedUnread++;
+            setCount(unreadCount.value + 1);
+        }
     }
 }
 
@@ -136,6 +145,7 @@ function setUnreadOnly(value) {
 export function resetNotifications() {
     generation++;
     recentIds.clear();
+    receivedUnread = 0;
     unreadCount.value = 0;
     items.value = [];
     page.value = 0;

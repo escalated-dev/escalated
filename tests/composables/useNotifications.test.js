@@ -27,6 +27,18 @@ afterEach(() => {
 });
 
 describe('notification feed', () => {
+    it.each([true, false])('retains newer broadcasts during mark-all (ok=%s)', async (ok) => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 'old' }], unread_count: 1 }));
+        await feed.setUnreadOnly(true);
+        const finish = pending();
+        const request = feed.markAllRead();
+        feed.receive({ id: 'new' });
+        finish(ok ? result({ unread_count: 0 }) : { ok: false, status: 503 });
+        await request;
+        expect(feed.items.value.map((i) => i.id)).toEqual(ok ? ['new'] : ['new', 'old']);
+        expect(feed.unreadCount.value).toBe(ok ? 1 : 2);
+    });
+
     it('keeps one entry in server order across overlapping pages', async () => {
         fetch.mockResolvedValueOnce(result({ data: [{ id: 1 }, { id: 1 }, { id: 2 }], meta: { last_page: 2 } }));
         await feed.load();
