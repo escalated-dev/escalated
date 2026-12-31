@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useKbSearch, KB_MIN_QUERY } from '../composables/useKbSearch';
 import { routeOr } from '../utils/agentApi';
 import { useI18n } from '../composables/useI18n';
@@ -20,7 +20,9 @@ const { t } = useI18n();
 const expanded = ref(true);
 
 const url = computed(() => props.searchUrl ?? routeOr('escalated.agent.kb.search'));
-const { query: searchTerm, results, loading, failed, searched, search } = useKbSearch(() => url.value);
+const { query: searchTerm, results, loading, failed, searched, search, reset } = useKbSearch(() => url.value);
+
+watch([url, () => props.ticketReference], reset);
 
 function onKeydown(event) {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;

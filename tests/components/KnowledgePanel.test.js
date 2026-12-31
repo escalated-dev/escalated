@@ -30,6 +30,18 @@ async function type(value) {
 }
 
 describe('KnowledgePanel', () => {
+    it('clears stale suggestions and cancels pending queries on context changes', async () => {
+        wrapper = mount(KnowledgePanel, { props: { ticketReference: 'ESC-1', searchUrl: '/kb' } });
+        await type('export');
+        await wrapper.setProps({ ticketReference: 'ESC-2' });
+        expect(wrapper.findAll('h4')).toHaveLength(0);
+        expect(wrapper.get('input').element.value).toBe('');
+        await wrapper.get('input').setValue('pending');
+        await wrapper.setProps({ searchUrl: '/another-kb' });
+        vi.advanceTimersByTime(500);
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
     it('exposes panel visibility and announces a failed lookup', async () => {
         wrapper = mount(KnowledgePanel, { props: { ticketReference: 'ESC-1', searchUrl: '/kb' } });
         const toggle = wrapper.get('button');
