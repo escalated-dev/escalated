@@ -22,12 +22,12 @@ export function useKbSearch(url, { limit = 8, delay = 250 } = {}) {
     let timer = null;
     let request = 0;
 
-    async function run(term) {
+    async function run(term, mine) {
         const target = typeof url === 'function' ? url() : (url?.value ?? url);
-        if (!target) return;
-        const mine = ++request;
-        loading.value = true;
-        failed.value = false;
+        if (!target) {
+            loading.value = false;
+            return;
+        }
         try {
             const data = await requestJson(target, { params: { q: term, limit } });
             if (mine !== request) return;
@@ -48,23 +48,25 @@ export function useKbSearch(url, { limit = 8, delay = 250 } = {}) {
         const term = String(value || '')
             .trim()
             .slice(0, MAX_QUERY);
-        if (term.length < KB_MIN_QUERY) {
-            request++;
-            results.value = [];
-            loading.value = false;
-            failed.value = false;
-            searched.value = false;
-            return;
-        }
-        if (immediate) run(term);
-        else timer = setTimeout(() => run(term), delay);
+        // Invalidate immediately, including during the next debounce window.
+        const mine = ++request;
+        results.value = [];
+        failed.value = false;
+        searched.value = false;
+        loading.value = term.length >= KB_MIN_QUERY;
+        if (!loading.value) return;
+        if (immediate) run(term, mine);
+        else timer = setTimeout(() => run(term, mine), delay);
     }
 
     function reset() {
         search('');
     }
 
-    onBeforeUnmount(() => clearTimeout(timer));
+    onBeforeUnmount(() => {
+        clearTimeout(timer);
+        request++;
+    });
 
     return { query, results, loading, failed, searched, search, reset };
 }
