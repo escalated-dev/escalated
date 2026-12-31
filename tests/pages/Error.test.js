@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import ErrorPage from '../../src/pages/Error.vue';
 
@@ -77,5 +78,23 @@ describe('Error', () => {
         const wrapper = mount(ErrorPage, { props: { status: 404, home: '/support' }, ...mountOptions });
 
         expect(wrapper.find('a').attributes('href')).toBe('/support');
+        expect(wrapper.find('button').exists()).toBe(false);
+    });
+
+    it('goes back to the previous page when the backend sent no address', async () => {
+        const length = vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
+        const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+        const wrapper = mount(ErrorPage, { props: { status: 429 }, ...mountOptions });
+        await nextTick();
+
+        await wrapper.get('button').trigger('click');
+        expect(back).toHaveBeenCalledOnce();
+
+        // Opened in a new tab: there is nothing to go back to.
+        length.mockReturnValue(1);
+        const fresh = mount(ErrorPage, { props: { status: 429 }, ...mountOptions });
+        await nextTick();
+        expect(fresh.find('button').exists()).toBe(false);
+        vi.restoreAllMocks();
     });
 });
