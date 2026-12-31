@@ -17,6 +17,15 @@ afterEach(() => {
 const options = () => wrapper.findAll('[role="option"]').map((o) => o.text().trim());
 
 describe('CommandPalette', () => {
+    it('scrolls to the last result when ArrowUp wraps around', async () => {
+        mountPalette(Array.from({ length: 30 }, (_, id) => ({ id: String(id), label: 'Command ' + id })));
+        const last = wrapper.findAll('[role="option"]').at(-1);
+        const scroll = vi.fn();
+        last.element.scrollIntoView = scroll;
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowUp' });
+        expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    });
+
     it('uses visual order when commands from the same group are interleaved', async () => {
         mountPalette([
             { id: 'a', label: 'First', group: 'Tickets' },

@@ -116,14 +116,24 @@ function choose(item) {
     }
 }
 
+function moveTo(index) {
+    activeIndex.value = index;
+    nextTick(() => {
+        inputRef.value
+            ?.closest('[role="dialog"]')
+            ?.querySelector('[aria-selected="true"]')
+            ?.scrollIntoView?.({ block: 'nearest' });
+    });
+}
+
 function onKeydown(event) {
     const count = items.value.length;
     if (event.key === 'ArrowDown') {
         event.preventDefault();
-        if (count) activeIndex.value = (activeIndex.value + 1) % count;
+        if (count) moveTo((activeIndex.value + 1) % count);
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        if (count) activeIndex.value = (activeIndex.value - 1 + count) % count;
+        if (count) moveTo((activeIndex.value - 1 + count) % count);
     } else if (event.key === 'Enter') {
         event.preventDefault();
         choose(ordered.value[activeIndex.value]);
