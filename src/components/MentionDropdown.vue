@@ -41,6 +41,8 @@ function scrollActiveIntoView() {
 function onKeydown(e) {
     if (!props.visible) return false;
 
+    if (!props.suggestions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return false;
+
     if (e.key === 'ArrowDown') {
         e.preventDefault();
         activeIndex.value = (activeIndex.value + 1) % props.suggestions.length;

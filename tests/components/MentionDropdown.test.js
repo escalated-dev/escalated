@@ -94,6 +94,11 @@ describe('MentionDropdown', () => {
     });
 
     describe('keyboard navigation', () => {
+        it.each(['ArrowDown', 'ArrowUp'])('leaves %s to the editor without results', (key) => {
+            const wrapper = mountDropdown({ suggestions: [] });
+            expect(wrapper.vm.onKeydown({ key })).toBe(false);
+        });
+
         it('moves selection down with ArrowDown', async () => {
             const wrapper = mountDropdown();
             const vm = wrapper.vm;
