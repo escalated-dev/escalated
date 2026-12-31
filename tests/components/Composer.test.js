@@ -111,6 +111,41 @@ describe('Composer', () => {
         expect(wrapper.emitted('sent')).toBeUndefined();
     });
 
+    it('resolves the original ticket without clearing another ticket when a send finishes late', async () => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true });
+        await wrapper.setProps({ draftKey: 'ESC-2', replyAction: '/other/reply', statusAction: '/other/status' });
+        await input().setValue('New ticket');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('New ticket');
+        expect(post.mock.calls[1][0]).toBe('/status');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBeNull();
+        expect(wrapper.emitted('sent')).toBeUndefined();
+    });
+    it('does not erase a follow-up started before the first response arrived', async () => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await input().setValue('One more thing');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('One more thing');
+    });
+    it('clears the sent reply and preserves the note now in progress', async () => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await wrapper.setProps({ mode: 'note' });
+        await input().setValue('New note');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('New note');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');

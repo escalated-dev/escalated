@@ -441,33 +441,57 @@ watch(body, () => {
 function submit(thenStatus = null) {
     if (!canSend.value) return;
     const mode = currentMode.value;
+    const ticket = props.draftKey;
+    const statusAction = props.statusAction;
     const action = mode === 'note' ? props.noteAction : props.replyAction;
     if (!action) return;
     submitting.value = true;
-    const payload = { body: body.value, is_internal_note: mode === 'note', attachments: files.value };
+    const payload = { body: body.value, is_internal_note: mode === 'note', attachments: [...files.value] };
+    const sameTicket = () =>
+        ticket === props.draftKey && action === (mode === 'note' ? props.noteAction : props.replyAction);
+    const stillEditing = () => sameTicket() && mode === currentMode.value && body.value === payload.body;
+    const sameFiles = (list) =>
+        list.length === payload.attachments.length && list.every((file, i) => file === payload.attachments[i]);
 
     router.post(action, payload, {
         preserveScroll: true,
         onSuccess: (result) => {
             const flash = readFlash(result);
             if (flash.error) {
+                if (!stillEditing()) return;
                 sendError.value = typeof flash.error === 'string' ? flash.error : t('agent_panel.composer.send_failed');
                 return;
             }
             if (!flash.success && !flash.message) {
                 toast(mode === 'note' ? t('agent_panel.toast.note_added') : t('agent_panel.toast.reply_sent'));
             }
-            body.value = '';
-            files.value = [];
-            aiUndo.value = null;
-            clearDraft(mode);
-            nextTick(autosize);
-            emit('sent', { mode, status: thenStatus });
-            if (thenStatus && props.statusAction) {
-                router.post(props.statusAction, { status: thenStatus }, { preserveScroll: true });
+            if (stillEditing() && sameFiles(files.value)) {
+                body.value = '';
+                files.value = [];
+                closeMentions();
+                aiUndo.value = null;
+                clearDraft(mode);
+                nextTick(autosize);
+            } else if (!sameTicket() || mode !== currentMode.value) {
+                // The agent has moved on. Clear only an unchanged copy of the old draft.
+                const cached = sameTicket() ? modeDrafts.get(mode) : null;
+                if (!cached || (cached.body === payload.body && sameFiles(cached.files))) {
+                    if (cached) modeDrafts.delete(mode);
+                    const key = storageKey(mode, ticket);
+                    try {
+                        if (key && storage()?.getItem(key) === payload.body) storage()?.removeItem(key);
+                    } catch {
+                        // Storage may be unavailable.
+                    }
+                }
+            }
+            if (sameTicket()) emit('sent', { mode, status: thenStatus });
+            if (thenStatus && statusAction) {
+                router.post(statusAction, { status: thenStatus }, { preserveScroll: true });
             }
         },
         onError: (errors) => {
+            if (!stillEditing()) return;
             const first = Object.values(errors || {}).flat()[0];
             sendError.value = typeof first === 'string' && first ? first : t('agent_panel.composer.send_failed');
         },
