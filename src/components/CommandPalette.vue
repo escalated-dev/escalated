@@ -127,6 +127,7 @@ function moveTo(index) {
 }
 
 function onKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
     const count = items.value.length;
     if (event.key === 'ArrowDown') {
         event.preventDefault();

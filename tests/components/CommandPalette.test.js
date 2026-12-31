@@ -17,6 +17,17 @@ afterEach(() => {
 const options = () => wrapper.findAll('[role="option"]').map((o) => o.text().trim());
 
 describe('CommandPalette', () => {
+    it.each(['Escape', 'Enter', 'ArrowDown'])('does not consume %s during IME input', async (key) => {
+        mountPalette([
+            { id: 'first', label: 'First' },
+            { id: 'second', label: 'Second' },
+        ]);
+        await wrapper.get('input').trigger('keydown', { key, isComposing: true });
+        expect(wrapper.emitted('run')).toBeUndefined();
+        expect(wrapper.emitted('update:open')).toBeUndefined();
+        expect(wrapper.get('[aria-selected="true"]').text()).toBe('First');
+    });
+
     it('scrolls to the last result when ArrowUp wraps around', async () => {
         mountPalette(Array.from({ length: 30 }, (_, id) => ({ id: String(id), label: 'Command ' + id })));
         const last = wrapper.findAll('[role="option"]').at(-1);
