@@ -61,17 +61,20 @@ const items = computed(() => {
 
 const grouped = computed(() => {
     const groups = [];
-    items.value.forEach((item, index) => {
+    items.value.forEach((item) => {
         const name = item.group || t('agent_panel.palette.group_actions');
         let group = groups.find((g) => g.name === name);
         if (!group) {
             group = { name, items: [] };
             groups.push(group);
         }
-        group.items.push({ item, index });
+        group.items.push(item);
     });
-    return groups;
+    let index = 0;
+    return groups.map(({ name, items }) => ({ name, items: items.map((item) => ({ item, index: index++ })) }));
 });
+
+const ordered = computed(() => grouped.value.flatMap((group) => group.items.map((entry) => entry.item)));
 
 watch(items, () => {
     activeIndex.value = 0;
@@ -123,7 +126,7 @@ function onKeydown(event) {
         if (count) activeIndex.value = (activeIndex.value - 1 + count) % count;
     } else if (event.key === 'Enter') {
         event.preventDefault();
-        choose(items.value[activeIndex.value]);
+        choose(ordered.value[activeIndex.value]);
     } else if (event.key === 'Escape') {
         event.preventDefault();
         close();

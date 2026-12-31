@@ -17,6 +17,19 @@ afterEach(() => {
 const options = () => wrapper.findAll('[role="option"]').map((o) => o.text().trim());
 
 describe('CommandPalette', () => {
+    it('uses visual order when commands from the same group are interleaved', async () => {
+        mountPalette([
+            { id: 'a', label: 'First', group: 'Tickets' },
+            { id: 'b', label: 'Third', group: 'Settings' },
+            { id: 'c', label: 'Second', group: 'Tickets' },
+        ]);
+        expect(options()).toEqual(['First', 'Second', 'Third']);
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowDown' });
+        expect(wrapper.get('[aria-selected="true"]').text()).toBe('Second');
+        await wrapper.get('input').trigger('keydown', { key: 'Enter' });
+        expect(wrapper.emitted('run')[0][0].id).toBe('c');
+    });
+
     it('renders nothing while closed', () => {
         wrapper = mount(CommandPalette, { props: { open: false } });
         expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
