@@ -27,6 +27,15 @@ afterEach(() => {
 });
 
 describe('notification feed', () => {
+    it('keeps already-read broadcasts out of the unread view', async () => {
+        fetch.mockResolvedValueOnce(result({ data: [], unread_count: 0 }));
+        await feed.setUnreadOnly(true);
+        feed.receive({ id: 'read', read_at: '2026-12-31' });
+        feed.receive({ id: 'unread' });
+        expect(feed.items.value.map((i) => i.id)).toEqual(['unread']);
+        expect(feed.unreadCount.value).toBe(1);
+    });
+
     it('counts a replayed notification only once before the feed is opened', () => {
         feed.receive({ id: 'a' });
         feed.receive({ id: 'a' });

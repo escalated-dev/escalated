@@ -114,7 +114,7 @@ function receive(item) {
     recentIds.add(item.id);
     if (recentIds.size > 200) recentIds.delete(recentIds.values().next().value);
     if (!items.value.some((i) => i.id === item.id)) {
-        if (page.value > 0) items.value = [item, ...items.value];
+        if (page.value > 0 && (!unreadOnly.value || !item.read_at)) items.value = [item, ...items.value];
         if (!item.read_at) setCount(unreadCount.value + 1);
     }
 }
