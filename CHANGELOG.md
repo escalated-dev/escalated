@@ -13,6 +13,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Setting up two-factor shows a QR code to scan and the key to type. Before, it only showed the setup address as text. The code is drawn in the browser by `uqr`, a new dependency without dependencies of its own.
 - Screen readers name each box of the two-factor code and read out a refused code on the sign-in page.
 - The error page (403, 404, 429 and others) has a "Go back" button when the backend sends no `home` address. Before, there was no way off the page.
+- Success and error messages from the backend show on admin, customer and guest pages. Before, only the agent panel showed them. Inside your own Vue layout they are still yours to show, from `page.props.flash`.
 
 ## [0.12.16] - 2026-12-30
 

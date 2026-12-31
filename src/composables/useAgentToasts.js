@@ -1,8 +1,8 @@
 import { ref } from 'vue';
 
 /**
- * Short confirmations and errors for the agent panel, shown by AgentToasts
- * in the shell. Success toasts leave after four seconds; errors stay until
+ * Short confirmations and errors, shown by AgentToasts in the agent shell and
+ * in the admin and customer layouts. Success toasts leave after four seconds; errors stay until
  * dismissed. One shared queue for the page, at most three at a time.
  */
 const toasts = ref([]);

@@ -93,6 +93,9 @@ import { EscalatedNavigation } from '@escalated-dev/escalated';
 
 Notes:
 
+- Show `page.props.flash` (`success`, `error`) in your layout: inside it,
+  admin and customer pages leave the backend's messages to you. Without a host
+  layout Escalated shows them itself.
 - `layoutScope` defaults to `['customer']`, which is exactly today's behaviour.
   List `customer` as well if your customer pages should keep using `layout`:
   `layoutScope: ['customer', 'admin']`.
