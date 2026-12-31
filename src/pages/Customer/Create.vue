@@ -4,6 +4,7 @@ import FileDropzone from '../../components/FileDropzone.vue';
 import TicketTypeSelector from '../../components/TicketTypeSelector.vue';
 import PluginSlot from '../../components/PluginSlot.vue';
 import { useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { usePluginExtensions } from '../../composables/usePluginExtensions';
 
 defineProps({
@@ -18,6 +19,12 @@ const form = useForm({
     department_id: '',
     ticket_type: 'question',
     attachments: [],
+});
+
+// Refusals come for the list (`attachments`) or for one file (`attachments.0`).
+const attachmentError = computed(() => {
+    const key = Object.keys(form.errors).find((name) => name === 'attachments' || name.startsWith('attachments.'));
+    return key ? form.errors[key] : '';
 });
 
 const { getPageComponents } = usePluginExtensions();
@@ -77,6 +84,7 @@ function submit() {
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Attachments</label>
                 <FileDropzone v-model="form.attachments" />
+                <div v-if="attachmentError" class="mt-1 text-sm text-red-600">{{ attachmentError }}</div>
             </div>
             <div class="flex justify-end">
                 <button

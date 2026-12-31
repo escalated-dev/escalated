@@ -5,7 +5,7 @@ import GuestEmailCode from '../../components/GuestEmailCode.vue';
 import { useGuestVerification } from '../../composables/useGuestVerification';
 import { guestRequest } from '../../utils/guestRequests';
 import { useForm, usePage, Link } from '@inertiajs/vue3';
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 const props = defineProps({
     departments: Array,
@@ -24,6 +24,12 @@ const form = useForm({
     attachments: [],
     verification_id: '',
     verification_code: '',
+});
+
+// Refusals come for the list (`attachments`) or for one file (`attachments.0`).
+const attachmentError = computed(() => {
+    const key = Object.keys(form.errors).find((name) => name === 'attachments' || name.startsWith('attachments.'));
+    return key ? form.errors[key] : '';
 });
 
 const page = usePage();
@@ -169,6 +175,7 @@ async function findTickets() {
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Attachments</label>
                     <FileDropzone v-model="form.attachments" />
+                    <div v-if="attachmentError" class="mt-1 text-sm text-red-600">{{ attachmentError }}</div>
                 </div>
 
                 <GuestEmailCode
