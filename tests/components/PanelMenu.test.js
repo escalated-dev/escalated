@@ -23,6 +23,13 @@ function open(props = {}) {
 afterEach(() => wrapper?.unmount());
 
 describe('PanelMenu', () => {
+    it('does not apply a filter selection during text composition', async () => {
+        open({ filterPlaceholder: 'Search' });
+        await wrapper.get('input').trigger('keydown', { key: 'Enter', isComposing: true });
+        expect(wrapper.emitted('select')).toBeUndefined();
+        expect(wrapper.emitted('update:open')).toBeUndefined();
+    });
+
     it('moves from the filter to the last enabled item with ArrowUp', async () => {
         open({ filterPlaceholder: 'Search' });
         await nextTick();

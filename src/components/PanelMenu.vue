@@ -87,6 +87,7 @@ onBeforeUnmount(() => {
 });
 
 function onKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
     const els = itemsEls();
     const index = els.indexOf(document.activeElement);
     const inFilter = event.target === filterRef.value;
