@@ -79,6 +79,7 @@ function onKeydown(e) {
 }
 
 function selectAgent(agent) {
+    if (props.pending) return;
     emit('select', agent);
 }
 
@@ -110,6 +111,7 @@ defineExpose({ onKeydown });
                 :key="agent.id"
                 type="button"
                 role="option"
+                :disabled="pending"
                 :aria-selected="index === activeIndex"
                 :class="[
                     'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors',

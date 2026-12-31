@@ -74,6 +74,17 @@ describe('MentionDropdown', () => {
             expect(wrapper.emitted('select')[0][0]).toEqual(agents[1]);
         });
 
+        it('blocks clicks until the current search resolves', async () => {
+            const wrapper = mountDropdown({ pending: true, loading: true });
+            const button = wrapper.get('button');
+            expect(button.element.disabled).toBe(true);
+            await button.trigger('click');
+            expect(wrapper.emitted('select')).toBeUndefined();
+            await wrapper.setProps({ pending: false, loading: false });
+            await button.trigger('click');
+            expect(wrapper.emitted('select')[0]).toEqual([agents[0]]);
+        });
+
         it('highlights agent on hover', async () => {
             const wrapper = mountDropdown();
             const buttons = wrapper.findAll('button[role="option"]');
