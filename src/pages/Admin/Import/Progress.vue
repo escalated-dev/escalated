@@ -1,6 +1,6 @@
 <script setup>
 import EscalatedLayout from '../../../components/EscalatedLayout.vue';
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { requestHeaders } from '../../../utils/http';
 
@@ -32,11 +32,22 @@ async function pollStatus() {
     }
 }
 
-onMounted(() => {
-    if (isActive.value) {
+function startPolling() {
+    if (isActive.value && !polling.value) {
         polling.value = setInterval(pollStatus, 3000);
     }
-});
+}
+
+onMounted(startPolling);
+
+// Pausing, resuming and cancelling come back to this same page with the new job.
+watch(
+    () => props.job,
+    (job) => {
+        jobData.value = { ...job };
+        startPolling();
+    },
+);
 
 onUnmounted(() => {
     if (polling.value) clearInterval(polling.value);

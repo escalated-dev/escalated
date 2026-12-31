@@ -19,6 +19,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - A refused reply or rating on a ticket page says why. Before, nothing happened.
 - The import pages have the admin navigation and show messages from the backend, such as expired credentials.
 - A backend message is no longer shown again each time the page refreshes part of its data, such as the inbox counts.
+- The import progress page follows an import again after it is resumed or cancelled, without a reload.
 
 ## [0.12.16] - 2026-12-30
 
