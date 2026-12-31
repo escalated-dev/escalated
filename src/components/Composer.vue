@@ -85,8 +85,8 @@ function storage() {
     }
 }
 
-function storageKey(mode = currentMode.value) {
-    return props.draftKey ? `escalated-draft:${props.draftKey}:${mode}` : '';
+function storageKey(mode = currentMode.value, ticket = props.draftKey) {
+    return ticket ? `escalated-draft:${ticket}:${mode}` : '';
 }
 
 function loadDraft(mode = currentMode.value) {
@@ -102,9 +102,9 @@ function loadDraft(mode = currentMode.value) {
 const draftSaved = ref(false);
 let draftTimer = null;
 
-function saveDraft() {
+function saveDraft(key = storageKey()) {
     clearTimeout(draftTimer);
-    const key = storageKey();
+    draftTimer = null;
     if (!key) return;
     try {
         if (body.value.trim()) storage()?.setItem(key, body.value);
@@ -130,6 +130,8 @@ function discard() {
 }
 
 function clearDraft(mode = currentMode.value) {
+    clearTimeout(draftTimer);
+    draftTimer = null;
     const key = storageKey(mode);
     try {
         if (key) storage()?.removeItem(key);
@@ -144,7 +146,12 @@ draftSaved.value = !!body.value;
 
 watch(
     () => props.draftKey,
-    () => {
+    (_, previousTicket) => {
+        if (draftTimer) saveDraft(storageKey(currentMode.value, previousTicket));
+        closeMentions();
+        aiUndo.value = null;
+        aiError.value = '';
+        sendError.value = '';
         body.value = loadDraft();
         draftSaved.value = !!body.value;
         files.value = [];

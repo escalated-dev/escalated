@@ -56,6 +56,18 @@ afterEach(() => {
 const input = () => wrapper.get('[data-testid="esc-composer-input"]');
 
 describe('Composer', () => {
+    it('flushes edits to the original ticket even before autosave fires', async () => {
+        vi.useFakeTimers();
+        window.localStorage.setItem('escalated-draft:ESC-2:reply', 'Other draft');
+        mountComposer();
+        await input().setValue('Still editing');
+        await wrapper.setProps({ draftKey: 'ESC-2' });
+        vi.advanceTimersByTime(600);
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('Still editing');
+        expect(input().element.value).toBe('Other draft');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBe('Other draft');
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');
