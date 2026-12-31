@@ -490,13 +490,25 @@ const rewriteItems = computed(() =>
     })),
 );
 
+let aiRequest = 0;
+function cancelAi() {
+    aiRequest++;
+    aiBusy.value = '';
+}
+
+// Even a switch between two empty drafts invalidates the previous request.
+watch([body, currentMode, () => props.draftKey], cancelAi, { flush: 'sync' });
+onBeforeUnmount(cancelAi);
+
 async function runAi(kind, url, payload, pick) {
     if (aiBusy.value || !url) return;
+    const request = ++aiRequest;
     aiBusy.value = kind;
     aiError.value = '';
     const before = body.value;
     try {
         const text = pick(await postAi(url, payload));
+        if (request !== aiRequest) return;
         if (typeof text !== 'string' || !text.trim()) throw new Error('');
         aiUndo.value = { text: before };
         body.value = text;
@@ -506,12 +518,13 @@ async function runAi(kind, url, payload, pick) {
             textareaRef.value?.focus();
         });
     } catch (error) {
+        if (request !== aiRequest) return;
         aiError.value =
             error?.status === 429
                 ? t('ai_assist.composer.rate_limited')
                 : error?.message || t('ai_assist.composer.failed');
     } finally {
-        aiBusy.value = '';
+        if (request === aiRequest) aiBusy.value = '';
     }
 }
 

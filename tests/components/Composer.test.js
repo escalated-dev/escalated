@@ -435,6 +435,20 @@ describe('Composer AI assist', () => {
         expect(wrapper.find('[data-testid="esc-composer-ai-rewrite"]').exists()).toBe(false);
     });
 
+    it.each(['edit', 'mode', 'ticket'])('ignores a delayed suggestion after a change of %s', async (change) => {
+        let finish;
+        fetchMock.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+        mountComposer({ aiSuggestUrl: '/suggest' });
+        await wrapper.get('[data-testid="esc-composer-ai-suggest"]').trigger('click');
+        if (change === 'edit') await input().setValue('My newer draft');
+        if (change === 'mode') await wrapper.setProps({ mode: 'note' });
+        if (change === 'ticket') await wrapper.setProps({ draftKey: 'ESC-2' });
+        finish({ ok: true, status: 200, json: async () => ({ draft: 'Stale suggestion' }) });
+        await flush();
+        expect(input().element.value).toBe(change === 'edit' ? 'My newer draft' : '');
+        expect(wrapper.find('[data-testid="esc-composer-ai-undo"]').exists()).toBe(false);
+    });
+
     it('puts a suggested reply in the box without sending it, and undo restores the text', async () => {
         answer(200, { draft: 'Hi Sarah, the export is running again.' });
         mountComposer({ aiSuggestUrl: '/tickets/ESC-1/ai/suggest-reply' });
