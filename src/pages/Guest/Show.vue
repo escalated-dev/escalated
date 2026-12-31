@@ -100,12 +100,13 @@ function copyLink() {
                 <form @submit.prevent="submitReply">
                     <textarea
                         v-model="replyForm.body"
+                        aria-label="Your reply"
                         rows="4"
                         required
                         placeholder="Write your reply..."
                         class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     ></textarea>
-                    <div v-if="replyForm.errors.body" class="mt-1 text-sm text-red-600">
+                    <div v-if="replyForm.errors.body" role="alert" class="mt-1 text-sm text-red-600">
                         {{ replyForm.errors.body }}
                     </div>
                     <div class="mt-3 flex justify-end">

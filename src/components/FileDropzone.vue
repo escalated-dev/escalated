@@ -50,6 +50,7 @@ function browse() {
     <div>
         <div
             role="button"
+            tabindex="0"
             aria-label="Drop files here or click to upload"
             :class="[
                 'cursor-pointer rounded-lg border-2 border-dashed px-4 py-3 text-center text-xs transition-colors',
@@ -65,6 +66,8 @@ function browse() {
             @dragleave="dragging = false"
             @drop.prevent="onDrop"
             @click="browse"
+            @keydown.enter.prevent="browse"
+            @keydown.space.prevent="browse"
         >
             <p :class="dark ? 'text-[var(--esc-panel-text-muted)]' : 'text-gray-500'">
                 Drop files here or

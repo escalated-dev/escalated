@@ -79,6 +79,8 @@ function submit() {
             <button
                 v-for="star in 5"
                 :key="star"
+                type="button"
+                :aria-pressed="star === selectedRating ? 'true' : 'false'"
                 :disabled="isReadOnly"
                 :aria-label="'Rate ' + star + ' star' + (star !== 1 ? 's' : '')"
                 :class="['transition-transform', !isReadOnly && 'hover:scale-110', isReadOnly && 'cursor-default']"
@@ -129,6 +131,7 @@ function submit() {
         <div v-if="!isReadOnly" class="mt-4">
             <textarea
                 v-model="comment"
+                aria-label="Additional feedback"
                 rows="3"
                 placeholder="Any additional feedback? (optional)"
                 :class="[

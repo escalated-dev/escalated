@@ -41,50 +41,62 @@ function submit() {
             @submit.prevent="submit"
         >
             <div>
-                <label class="block text-sm font-medium text-gray-700">Subject</label>
+                <label for="ticket-subject" class="block text-sm font-medium text-gray-700">Subject</label>
                 <input
+                    id="ticket-subject"
                     v-model="form.subject"
                     type="text"
                     required
                     class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                 />
-                <div v-if="form.errors.subject" class="mt-1 text-sm text-red-600">{{ form.errors.subject }}</div>
+                <div v-if="form.errors.subject" role="alert" class="mt-1 text-sm text-red-600">
+                    {{ form.errors.subject }}
+                </div>
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700">Description</label>
+                <label for="ticket-description" class="block text-sm font-medium text-gray-700">Description</label>
                 <textarea
+                    id="ticket-description"
                     v-model="form.description"
                     rows="6"
                     required
                     class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                 ></textarea>
-                <div v-if="form.errors.description" class="mt-1 text-sm text-red-600">
+                <div v-if="form.errors.description" role="alert" class="mt-1 text-sm text-red-600">
                     {{ form.errors.description }}
                 </div>
             </div>
             <div class="grid grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Priority</label>
-                    <select v-model="form.priority" class="mt-1 w-full rounded-lg border-gray-300 shadow-sm">
+                    <label for="ticket-priority" class="block text-sm font-medium text-gray-700">Priority</label>
+                    <select
+                        id="ticket-priority"
+                        v-model="form.priority"
+                        class="mt-1 w-full rounded-lg border-gray-300 shadow-sm"
+                    >
                         <option v-for="p in priorities" :key="p" :value="p" class="capitalize">{{ p }}</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Department</label>
-                    <select v-model="form.department_id" class="mt-1 w-full rounded-lg border-gray-300 shadow-sm">
+                    <label for="ticket-department" class="block text-sm font-medium text-gray-700">Department</label>
+                    <select
+                        id="ticket-department"
+                        v-model="form.department_id"
+                        class="mt-1 w-full rounded-lg border-gray-300 shadow-sm"
+                    >
                         <option value="">None</option>
                         <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Type</label>
-                    <TicketTypeSelector v-model="form.ticket_type" class="mt-1 w-full" />
+                    <label for="ticket-type" class="block text-sm font-medium text-gray-700">Type</label>
+                    <TicketTypeSelector id="ticket-type" v-model="form.ticket_type" class="mt-1 w-full" />
                 </div>
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Attachments</label>
+                <span class="block text-sm font-medium text-gray-700 mb-1">Attachments</span>
                 <FileDropzone v-model="form.attachments" />
-                <div v-if="attachmentError" class="mt-1 text-sm text-red-600">{{ attachmentError }}</div>
+                <div v-if="attachmentError" role="alert" class="mt-1 text-sm text-red-600">{{ attachmentError }}</div>
             </div>
             <div class="flex justify-end">
                 <button
