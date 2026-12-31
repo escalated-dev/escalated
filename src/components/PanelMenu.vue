@@ -96,7 +96,7 @@ function onKeydown(event) {
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
         if (index === 0 && filterRef.value) filterRef.value.focus();
-        else els[(index - 1 + els.length) % els.length]?.focus();
+        else els[inFilter ? els.length - 1 : (index - 1 + els.length) % els.length]?.focus();
     } else if (event.key === 'Home' && !inFilter) {
         event.preventDefault();
         els[0]?.focus();

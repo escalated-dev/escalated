@@ -23,6 +23,13 @@ function open(props = {}) {
 afterEach(() => wrapper?.unmount());
 
 describe('PanelMenu', () => {
+    it('moves from the filter to the last enabled item with ArrowUp', async () => {
+        open({ filterPlaceholder: 'Search' });
+        await nextTick();
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowUp' });
+        expect(document.activeElement.textContent.trim()).toBe('Third');
+    });
+
     it('focuses the selected option and listens for outside clicks when mounted open', async () => {
         open();
         await nextTick();
