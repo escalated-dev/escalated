@@ -253,8 +253,16 @@ function chatSendTarget(isNote) {
     return (isNote ? routes.value.note : routes.value.reply) || '';
 }
 
-async function onChatSend(payload) {
+function onChatSend(payload, waitUntil) {
+    const delivery = sendChatMessage(payload);
+    if (waitUntil) waitUntil(delivery);
+    else delivery.catch(() => toast(t('chat.send_failed'), 'error'));
+}
+
+async function sendChatMessage(payload) {
     const isNote = !!payload.is_internal_note;
+    const url = chatSendTarget(isNote);
+    if (!url) throw new Error('No chat message route');
     const local = {
         id: `local-${Date.now()}`,
         body: payload.body,
@@ -267,11 +275,6 @@ async function onChatSend(payload) {
     // Shown at once; a note stays in this view only (the thread lists no notes).
     chatMessages.value.push(local);
 
-    const url = chatSendTarget(isNote);
-    if (!url) {
-        toast(t('chat.send_failed'), 'error');
-        return;
-    }
     try {
         const res = await fetch(url, {
             method: 'POST',
@@ -283,9 +286,9 @@ async function onChatSend(payload) {
         const data = await res.json().catch(() => null);
         const shown = chatMessages.value.find((m) => m.id === local.id);
         if (shown && data?.reply_id != null) shown.id = data.reply_id;
-    } catch {
+    } catch (error) {
         chatMessages.value = chatMessages.value.filter((m) => m.id !== local.id);
-        toast(t('chat.send_failed'), 'error');
+        throw error;
     }
 }
 

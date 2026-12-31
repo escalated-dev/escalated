@@ -83,7 +83,6 @@ function mountPage(routeImpl, ticketOverrides = {}) {
                 EscalatedLayout: { template: '<div><slot /></div>' },
                 ChatActionBar: true,
                 ChatThread: true,
-                ChatComposer: true,
                 PresenceIndicator: true,
                 KnowledgePanel: true,
             },
@@ -156,6 +155,42 @@ describe('Agent/TicketShow chat routes', () => {
 });
 
 describe('Agent/TicketShow chat messages', () => {
+    it('keeps a note in the composer without showing a phantom message when no route exists', async () => {
+        const wrapper = mountPage(routesExcept('escalated.agent.chat.*', 'escalated.agent.tickets.note'));
+        const composer = wrapper.getComponent(ChatComposer);
+        await composer.get('[aria-label="Internal note"]').trigger('click');
+        const input = composer.get('textarea');
+        await input.setValue('Internal follow-up');
+        await input.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(input.element.value).toBe('Internal follow-up');
+        expect(composer.find('[role="alert"]').exists()).toBe(true);
+        expect(wrapper.getComponent(ChatThread).props('messages')).toHaveLength(0);
+        expect(fetchMock).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it('retains a rejected chat line for retry in the actual ticket composer', async () => {
+        const wrapper = mountPage(vi.fn(allRoutes));
+        const composer = wrapper.getComponent(ChatComposer);
+        const input = composer.get('textarea');
+        await input.setValue('Please keep this draft');
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 422 });
+        await input.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(input.element.value).toBe('Please keep this draft');
+        expect(composer.get('[role="alert"]').text()).toContain('Message not sent');
+        expect(wrapper.getComponent(ChatThread).props('messages')).toHaveLength(0);
+
+        await input.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(input.element.value).toBe('');
+        expect(composer.find('[role="alert"]').exists()).toBe(false);
+        expect(wrapper.getComponent(ChatThread).props('messages')).toHaveLength(1);
+        expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('chat.message/42'))).toHaveLength(2);
+        wrapper.unmount();
+    });
+
     it('shows a chat.message broadcast in the shape the backend sends', async () => {
         const wrapper = mountPage(vi.fn(allRoutes));
 

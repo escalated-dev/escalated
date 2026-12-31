@@ -1391,7 +1391,7 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                                 :typing-endpoint="chat.typingEndpoint || ''"
                                 :allow-attachments="chat.allowAttachments !== false"
                                 allow-notes
-                                @send="emit('chat-send', $event)"
+                                @send="(...args) => emit('chat-send', ...args)"
                             />
                         </div>
                         <Composer

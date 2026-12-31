@@ -152,10 +152,14 @@ async function submit() {
         attachments: files.value,
     };
 
-    emit('send', payload);
+    // Vue events discard return values. A host that sends the message itself
+    // can register its delivery promise synchronously, before we clear the draft.
+    let delivery;
+    if (props.sendEndpoint) emit('send', payload);
+    else emit('send', payload, (promise) => (delivery = promise));
 
-    if (props.sendEndpoint) {
-        try {
+    try {
+        if (props.sendEndpoint) {
             const response = await fetch(props.sendEndpoint, {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -163,12 +167,14 @@ async function submit() {
                 body: uploadBody(payload),
             });
             if (!response.ok) throw new Error('Send failed');
-        } catch {
-            if (version !== sendVersion) return;
-            sendFailed.value = true;
-            submitting.value = false;
-            return;
+        } else if (delivery) {
+            await delivery;
         }
+    } catch {
+        if (version !== sendVersion) return;
+        sendFailed.value = true;
+        submitting.value = false;
+        return;
     }
 
     if (version !== sendVersion) return;
