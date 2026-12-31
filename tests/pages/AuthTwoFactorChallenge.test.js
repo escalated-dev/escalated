@@ -143,7 +143,7 @@ describe('Auth/TwoFactorChallenge', () => {
             ...mountOptions,
         });
 
-        expect(wrapper.text()).toContain('That code has expired.');
+        expect(wrapper.get('[role="alert"]').text()).toBe('That code has expired.');
     });
 
     it('shows a validation error from the form', () => {

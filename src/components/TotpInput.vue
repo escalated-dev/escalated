@@ -72,6 +72,7 @@ watch(
             type="text"
             inputmode="numeric"
             maxlength="1"
+            :aria-label="`Digit ${index + 1} of 6`"
             class="h-12 w-10 rounded-lg border border-white/10 bg-neutral-950 text-center text-lg font-semibold text-neutral-200 focus:border-cyan-500/50 focus:outline-none focus:ring-1 focus:ring-cyan-500/30"
             @input="handleInput(index, $event)"
             @keydown="handleKeydown(index, $event)"
