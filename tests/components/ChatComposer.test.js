@@ -95,6 +95,34 @@ describe('ChatComposer', () => {
         }
     });
 
+    it('uses multipart for files and JSON for text-only messages', async () => {
+        const request = vi.fn().mockResolvedValue({ ok: true });
+        vi.stubGlobal('fetch', request);
+        const wrapper = mountComposer({ sendEndpoint: '/messages' });
+        const click = vi.spyOn(window.HTMLInputElement.prototype, 'click').mockImplementation(function () {
+            Object.defineProperty(this, 'files', { value: [new window.File(['abc'], 'test.txt')] });
+            this.dispatchEvent(new window.Event('change'));
+        });
+        try {
+            await wrapper.get('button[aria-label="Attach file"]').trigger('click');
+            await wrapper.get('textarea').setValue('See attached');
+            await wrapper.get('textarea').trigger('keydown', { key: 'Enter' });
+            await wrapper.vm.$nextTick();
+            const { body, headers } = request.mock.calls[0][1];
+            expect(body.get('attachments[]').name).toBe('test.txt');
+            expect(body.get('attachments[]').size).toBe(3);
+            expect(body.get('body')).toBe('See attached');
+            expect(headers['Content-Type']).toBeUndefined();
+            await wrapper.get('textarea').setValue('And this');
+            await wrapper.get('textarea').trigger('keydown', { key: 'Enter' });
+            expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ body: 'And this', attachments: [] });
+        } finally {
+            click.mockRestore();
+            wrapper.unmount();
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe('send on enter', () => {
         it('emits send event on Enter key', async () => {
             const wrapper = mountComposer();

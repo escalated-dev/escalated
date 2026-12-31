@@ -129,6 +129,15 @@ function removeFile(index) {
     files.value.splice(index, 1);
 }
 
+function uploadBody(payload) {
+    if (!payload.attachments.length) return JSON.stringify(payload);
+    const form = new window.FormData();
+    form.append('body', payload.body);
+    form.append('is_internal_note', payload.is_internal_note ? '1' : '0');
+    for (const file of payload.attachments) form.append('attachments[]', file);
+    return form;
+}
+
 async function submit() {
     if (!body.value.trim() || submitting.value || props.disabled) return;
     const version = ++sendVersion;
@@ -150,8 +159,8 @@ async function submit() {
             const response = await fetch(props.sendEndpoint, {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: requestHeaders({ json: true }),
-                body: JSON.stringify(payload),
+                headers: requestHeaders({ json: !payload.attachments.length, url: props.sendEndpoint }),
+                body: uploadBody(payload),
             });
             if (!response.ok) throw new Error('Send failed');
         } catch {
