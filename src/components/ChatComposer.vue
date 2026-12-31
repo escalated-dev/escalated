@@ -201,6 +201,7 @@ async function submit() {
         <!-- Note/Reply toggle -->
         <div v-if="allowNotes" class="flex gap-1 px-3 pt-2">
             <button
+                type="button"
                 :class="[
                     'rounded px-2 py-0.5 text-xs font-medium transition-colors',
                     !isNote
@@ -216,6 +217,7 @@ async function submit() {
                 {{ t('reply.reply') }}
             </button>
             <button
+                type="button"
                 :class="[
                     'rounded px-2 py-0.5 text-xs font-medium transition-colors',
                     isNote
@@ -245,6 +247,7 @@ async function submit() {
             >
                 {{ file.name }}
                 <button
+                    type="button"
                     aria-label="Remove attachment"
                     :class="[escDark ? 'text-rose-400 hover:text-rose-300' : 'text-red-500 hover:text-red-700']"
                     @click="removeFile(i)"
@@ -261,6 +264,7 @@ async function submit() {
             <!-- Attachment button -->
             <button
                 v-if="allowAttachments"
+                type="button"
                 :disabled="disabled"
                 :class="[
                     'flex-shrink-0 rounded-lg p-2 transition-colors',
@@ -318,6 +322,7 @@ async function submit() {
 
             <!-- Send button -->
             <button
+                type="button"
                 :disabled="!body.trim() || submitting || disabled"
                 :class="[
                     'flex-shrink-0 rounded-xl p-2 transition-all',

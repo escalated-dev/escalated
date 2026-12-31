@@ -123,6 +123,13 @@ describe('ChatComposer', () => {
         }
     });
 
+    it('marks every chat control as a non-submit button for embedded forms', () => {
+        const wrapper = mountComposer({ allowNotes: true });
+        const controls = wrapper.findAll('button');
+        expect(controls.length).toBeGreaterThanOrEqual(4);
+        for (const control of controls) expect(control.attributes('type')).toBe('button');
+    });
+
     describe('send on enter', () => {
         it('emits send event on Enter key', async () => {
             const wrapper = mountComposer();
