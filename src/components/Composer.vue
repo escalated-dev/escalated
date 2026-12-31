@@ -65,13 +65,15 @@ const modeDrafts = new Map();
 function setMode(mode, notify = true) {
     if (mode === currentMode.value || (mode === 'reply' && !canReply.value)) return;
     saveDraft();
-    modeDrafts.set(currentMode.value, body.value);
+    modeDrafts.set(currentMode.value, { body: body.value, files: files.value });
     closeMentions();
     aiUndo.value = null;
     aiError.value = '';
     sendError.value = '';
     currentMode.value = mode;
-    body.value = modeDrafts.get(mode) ?? loadDraft();
+    const draft = modeDrafts.get(mode);
+    body.value = draft?.body ?? loadDraft();
+    files.value = draft?.files ?? [];
     draftSaved.value = !!body.value && body.value === loadDraft();
     if (notify) emit('update:mode', mode);
     nextTick(autosize);

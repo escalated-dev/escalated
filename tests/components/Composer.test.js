@@ -355,6 +355,20 @@ describe('Composer shortcuts', () => {
 describe('Composer attachments and drafts', () => {
     const file = () => new window.File(['x'], 'trace.log', { type: 'text/plain' });
 
+    it('keeps note attachments out of public replies and drops them when changing tickets', async () => {
+        mountComposer({ mode: 'note' });
+        await input().trigger('paste', { clipboardData: { files: [file()] } });
+        await wrapper.setProps({ mode: 'reply' });
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+        await input().setValue('An update');
+        await wrapper.get('[data-testid="esc-composer-send"]').trigger('click');
+        expect(post.mock.calls[0][1].attachments).toEqual([]);
+        await wrapper.setProps({ mode: 'note' });
+        expect(wrapper.get('[data-testid="esc-composer-files"]').text()).toContain('trace.log');
+        await wrapper.setProps({ draftKey: 'ESC-2' });
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+    });
+
     it('attaches files dropped onto it', async () => {
         mountComposer();
         const box = wrapper.get('[data-testid="esc-composer"]');
