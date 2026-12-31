@@ -79,6 +79,7 @@ watch(
             document.removeEventListener('mousedown', onDocumentPointer, true);
         }
     },
+    { immediate: true },
 );
 
 onBeforeUnmount(() => {
