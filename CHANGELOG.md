@@ -8,6 +8,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 - The widget bundle now includes Vue 3.5.48.
 
+### Fixed
+
+- Setting up two-factor shows a QR code to scan and the key to type. Before, it only showed the setup address as text. The code is drawn in the browser by `uqr`, a new dependency without dependencies of its own.
+
 ## [0.12.16] - 2026-12-30
 
 ### Fixed
