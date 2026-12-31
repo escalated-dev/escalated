@@ -30,6 +30,20 @@ async function type(value) {
 }
 
 describe('KnowledgePanel', () => {
+    it('runs an immediate search only once when Enter is pressed', async () => {
+        wrapper = mount(KnowledgePanel, { props: { ticketReference: 'ESC-1', searchUrl: '/kb' } });
+        const input = wrapper.get('input');
+        await input.setValue('export');
+        await input.trigger('keydown', { key: 'Enter', isComposing: true });
+        expect(fetch).not.toHaveBeenCalled();
+        await input.trigger('keydown', { key: 'Enter' });
+        expect(fetch).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(500);
+        await flushPromises();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(wrapper.findAll('h4')).toHaveLength(2);
+    });
+
     it('renders nothing when the host has no knowledge-base search', () => {
         wrapper = mount(KnowledgePanel, { props: { ticketReference: 'ESC-1' } });
         expect(wrapper.html()).toBe('<!--v-if-->');

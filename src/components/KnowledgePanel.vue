@@ -22,6 +22,12 @@ const expanded = ref(true);
 const url = computed(() => props.searchUrl ?? routeOr('escalated.agent.kb.search'));
 const { query: searchTerm, results, loading, failed, searched, search } = useKbSearch(() => url.value);
 
+function onKeydown(event) {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    search(event.target.value, { immediate: true });
+}
+
 function onSearch(event) {
     search(event.target.value);
 }
@@ -64,6 +70,7 @@ function quoteArticle(article) {
                 :aria-label="t('knowledge_panel.search_label')"
                 placeholder="Search knowledge base..."
                 class="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-neutral-200 placeholder-neutral-500 focus:border-white/20 focus:outline-none focus:ring-1 focus:ring-white/10"
+                @keydown="onKeydown"
                 @input="onSearch"
             />
 
