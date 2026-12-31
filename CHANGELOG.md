@@ -18,6 +18,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Fields on the customer and guest ticket pages have names that screen readers read out, field errors are announced, and files can be added with the keyboard.
 - A refused reply or rating on a ticket page says why. Before, nothing happened.
 - The import pages have the admin navigation and show messages from the backend, such as expired credentials.
+- A backend message is no longer shown again each time the page refreshes part of its data, such as the inbox counts.
 
 ## [0.12.16] - 2026-12-30
 

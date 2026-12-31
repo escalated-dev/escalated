@@ -6,6 +6,7 @@ import { clearToasts } from '../../src/composables/useAgentToasts';
 
 /** Messages the backend flashes ("Settings saved.") outside the agent panel. */
 const usePage = vi.fn();
+const fire = (name, visit) => document.dispatchEvent(new window.CustomEvent(`inertia:${name}`, { detail: { visit } }));
 
 vi.mock('@inertiajs/vue3', () => ({
     usePage: (...args) => usePage(...args),
@@ -61,6 +62,28 @@ describe('EscalatedLayout: messages from the backend', () => {
             expect(toasts()).toContainEqual(['error', 'That did not work.']);
         });
     }
+
+    it('shows a message once when a partial reload keeps it, and again when a visit repeats it', async () => {
+        render('/support/admin/settings', { success: 'Saved.' });
+        await nextTick();
+
+        clearToasts();
+        const reload = { only: ['savedViews'] };
+        fire('start', reload);
+        page.props = { ...page.props, savedViews: [] };
+        await nextTick();
+        await nextTick();
+        fire('finish', reload);
+        expect(toasts()).toHaveLength(0);
+
+        const save = { only: [] };
+        fire('start', save);
+        page.props = { ...page.props };
+        await nextTick();
+        await nextTick();
+        fire('finish', save);
+        expect(toasts()).toHaveLength(1);
+    });
 
     it('leaves them to a host layout and to the agent shell', async () => {
         render('/support/tickets', { success: 'Saved.' }, { provide: { 'escalated-layout': HostLayout } });
