@@ -39,6 +39,30 @@ describe('ChatComposer', () => {
         }
     });
 
+    it.each(['network', 'http'])('preserves the message for retry after a %s failure', async (kind) => {
+        const request = vi.fn();
+        if (kind === 'network') request.mockRejectedValueOnce(new Error('offline'));
+        else request.mockResolvedValueOnce({ ok: false, status: 422 });
+        request.mockResolvedValueOnce({ ok: true });
+        vi.stubGlobal('fetch', request);
+        const wrapper = mountComposer({ sendEndpoint: '/messages' });
+        try {
+            const input = wrapper.get('textarea');
+            await input.setValue('Please keep this');
+            await input.trigger('keydown', { key: 'Enter' });
+            await wrapper.vm.$nextTick();
+            expect(input.element.value).toBe('Please keep this');
+            expect(wrapper.get('[role="alert"]').text()).toContain('Message not sent');
+            await input.trigger('keydown', { key: 'Enter' });
+            await wrapper.vm.$nextTick();
+            expect(input.element.value).toBe('');
+            expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        } finally {
+            wrapper.unmount();
+            vi.unstubAllGlobals();
+        }
+    });
+
     describe('send on enter', () => {
         it('emits send event on Enter key', async () => {
             const wrapper = mountComposer();

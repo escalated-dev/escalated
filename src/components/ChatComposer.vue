@@ -26,6 +26,7 @@ const body = ref('');
 const isNote = ref(false);
 const files = ref([]);
 const submitting = ref(false);
+const sendFailed = ref(false);
 const textareaRef = ref(null);
 const mentionDropdownRef = ref(null);
 
@@ -115,6 +116,7 @@ function removeFile(index) {
 
 async function submit() {
     if (!body.value.trim() || submitting.value || props.disabled) return;
+    sendFailed.value = false;
     submitting.value = true;
     window.clearTimeout(typingTimer);
     lastTypingSent = 0;
@@ -129,14 +131,17 @@ async function submit() {
 
     if (props.sendEndpoint) {
         try {
-            await fetch(props.sendEndpoint, {
+            const response = await fetch(props.sendEndpoint, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: requestHeaders({ json: true }),
                 body: JSON.stringify(payload),
             });
+            if (!response.ok) throw new Error('Send failed');
         } catch {
-            // error handling delegated to caller
+            sendFailed.value = true;
+            submitting.value = false;
+            return;
         }
     }
 
@@ -218,6 +223,8 @@ async function submit() {
                 </button>
             </span>
         </div>
+
+        <p v-if="sendFailed" role="alert" class="px-3 pt-2 text-sm text-rose-600">{{ t('chat.send_failed') }}</p>
 
         <!-- Input row -->
         <div class="flex items-end gap-2 p-3">
