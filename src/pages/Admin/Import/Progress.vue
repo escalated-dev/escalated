@@ -33,19 +33,21 @@ async function pollStatus() {
 }
 
 function startPolling() {
-    if (isActive.value && !polling.value) {
-        polling.value = setInterval(pollStatus, 3000);
-    }
+    if (!polling.value) polling.value = setInterval(pollStatus, 3000);
 }
 
-onMounted(startPolling);
+function followActive() {
+    if (isActive.value) startPolling();
+}
+
+onMounted(followActive);
 
 // Pausing, resuming and cancelling come back to this same page with the new job.
 watch(
     () => props.job,
     (job) => {
         jobData.value = { ...job };
-        startPolling();
+        followActive();
     },
 );
 
@@ -71,7 +73,16 @@ function pause() {
 }
 
 function resume() {
-    router.post(route('escalated.admin.import.resume', jobData.value.id));
+    router.post(
+        route('escalated.admin.import.resume', jobData.value.id),
+        {},
+        {
+            // The job stays paused until a queue worker picks it up.
+            onSuccess: () => {
+                if (!isFinished.value) startPolling();
+            },
+        },
+    );
 }
 
 function cancel() {
