@@ -8,6 +8,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 - The widget bundle now includes Vue 3.5.48.
 
+### Fixed
+
+- Ticket tags: Enter in the tag filter picks the first match only after something was typed.
+
 ## [0.12.16] - 2026-12-30
 
 ### Fixed
