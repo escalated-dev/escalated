@@ -44,6 +44,7 @@ const adminBase = computed(() => {
 const showCreate = ref(false);
 const copiedToken = ref(null);
 const copyFailed = ref(false);
+let copying = false;
 
 const form = useForm({
     name: '',
@@ -71,12 +72,16 @@ function revokeToken(id) {
 }
 
 async function copyToken() {
+    if (copying) return;
+    copying = true;
     copyFailed.value = false;
     try {
         await navigator.clipboard.writeText(copiedToken.value);
     } catch {
         // No clipboard (it needs HTTPS), or the browser refused.
         copyFailed.value = true;
+    } finally {
+        copying = false;
     }
 }
 
