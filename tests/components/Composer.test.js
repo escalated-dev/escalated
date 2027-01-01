@@ -113,6 +113,20 @@ describe('Composer', () => {
         expect(window.localStorage.getItem('escalated-draft:ESC-2:note')).toBe('Saved note');
     });
 
+    it('never carries text or files to another ticket when the host gives no draft key', async () => {
+        mountComposer({ draftKey: undefined });
+        await input().setValue('Reply for the first ticket');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'first.log')] } });
+        await wrapper.setProps({ mode: 'note' });
+        await input().setValue('Note for the first ticket');
+        await wrapper.setProps({ replyAction: '/other/reply', noteAction: '/other/note' });
+        expect(input().element.value).toBe('');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+        expect(window.localStorage.length).toBe(0);
+    });
+
     it('never sends while the agent is committing an input method candidate', async () => {
         mountComposer();
         await input().setValue('こんにちは');

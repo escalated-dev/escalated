@@ -157,8 +157,11 @@ function clearDraft(mode = currentMode.value) {
 const body = ref(loadDraft());
 draftSaved.value = !!body.value;
 
-function changeTicket(previousTicket) {
-    if (draftTimer) saveDraft(storageKey(currentMode.value, previousTicket));
+// Without a draft key the action URLs tell one ticket from the next.
+const ticketKey = computed(() => props.draftKey || props.noteAction || props.replyAction);
+
+function changeTicket(previousDraftKey) {
+    if (draftTimer) saveDraft(storageKey(currentMode.value, previousDraftKey));
     modeDrafts.clear();
     closeMentions();
     aiUndo.value = null;
@@ -172,9 +175,9 @@ function changeTicket(previousTicket) {
 // One watcher, so the new ticket is restored before the mode changes whatever
 // order the host binds the props in.
 watch(
-    [() => props.draftKey, () => props.mode, canReply],
-    ([ticket, mode, allowed], [oldTicket, oldMode, oldAllowed]) => {
-        if (ticket !== oldTicket) changeTicket(oldTicket);
+    [ticketKey, () => props.draftKey, () => props.mode, canReply],
+    ([ticket, , mode, allowed], [oldTicket, oldDraftKey, oldMode, oldAllowed]) => {
+        if (ticket !== oldTicket) changeTicket(oldDraftKey);
         if (mode !== oldMode || allowed !== oldAllowed) setMode(allowed ? mode : 'note', false);
     },
 );
@@ -455,14 +458,14 @@ watch(body, () => {
 function submit(thenStatus = null) {
     if (!canSend.value) return;
     const mode = currentMode.value;
-    const ticket = props.draftKey;
+    const ticket = ticketKey.value;
+    const draftKey = props.draftKey;
     const statusAction = props.statusAction;
     const action = mode === 'note' ? props.noteAction : props.replyAction;
     if (!action) return;
     submitting.value = true;
     const payload = { body: body.value, is_internal_note: mode === 'note', attachments: [...files.value] };
-    const sameTicket = () =>
-        ticket === props.draftKey && action === (mode === 'note' ? props.noteAction : props.replyAction);
+    const sameTicket = () => ticket === ticketKey.value;
     const stillEditing = () => sameTicket() && mode === currentMode.value && body.value === payload.body;
     const sameFiles = (list) =>
         list.length === payload.attachments.length && list.every((file, i) => file === payload.attachments[i]);
@@ -492,7 +495,7 @@ function submit(thenStatus = null) {
                 const cached = sameTicket() ? modeDrafts.get(mode) : null;
                 if (!cached || (cached.body === payload.body && sameFiles(cached.files))) {
                     if (cached) modeDrafts.delete(mode);
-                    const key = storageKey(mode, ticket);
+                    const key = storageKey(mode, draftKey);
                     try {
                         if (key && storage()?.getItem(key) === payload.body) storage()?.removeItem(key);
                     } catch {
@@ -543,7 +546,7 @@ function cancelAi() {
 }
 
 // Even a switch between two empty drafts invalidates the previous request.
-watch([body, currentMode, () => props.draftKey], cancelAi, { flush: 'sync' });
+watch([body, currentMode, ticketKey], cancelAi, { flush: 'sync' });
 onBeforeUnmount(cancelAi);
 
 async function runAi(kind, url, payload, pick) {

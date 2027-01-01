@@ -12,6 +12,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 - Ticket composer: a draft stays with its own ticket when the ticket and the reply or note mode change together.
 - Ticket composer: a refused reply or note is reported even when the text, mode or ticket changed while it was sending.
+- Ticket composer: text and files never move to another ticket when the host sets no draft key.
 
 ## [0.12.16] - 2026-12-30
 
