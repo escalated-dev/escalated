@@ -82,6 +82,29 @@ describe('EscalatedLayout: messages from the backend', () => {
         await nextTick();
         await nextTick();
         fire('finish', save);
+        await nextTick();
+        expect(toasts()).toHaveLength(1);
+    });
+
+    it('tells a partial reload that ends during another visit from that visit', async () => {
+        render('/support/admin/settings', { success: 'Saved.' });
+        await nextTick();
+        clearToasts();
+
+        const save = { only: [] };
+        const reload = { only: ['savedViews'] };
+        fire('start', save);
+        fire('start', reload);
+        page.props = { ...page.props, savedViews: [] };
+        await nextTick();
+        fire('finish', reload);
+        await nextTick();
+        expect(toasts()).toHaveLength(0);
+
+        page.props = { ...page.props };
+        await nextTick();
+        fire('finish', save);
+        await nextTick();
         expect(toasts()).toHaveLength(1);
     });
 
