@@ -23,6 +23,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - An import that could not start can be started again and says why, and the import credential boxes have names that screen readers read out.
 - Copying a guest ticket link or a new API token says when the browser refused, as it does without HTTPS.
 
+### Added
+
+- Backends that do not store files can send `attachmentsEnabled: false` to the customer and guest ticket pages. The file field is then not shown and nothing about files is sent. Without the prop nothing changes.
+
 ## [0.12.16] - 2026-12-30
 
 ### Fixed

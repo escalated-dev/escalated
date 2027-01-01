@@ -8,7 +8,7 @@ import AttachmentList from '../../components/AttachmentList.vue';
 import SatisfactionRating from '../../components/SatisfactionRating.vue';
 import { router, usePage } from '@inertiajs/vue3';
 
-const props = defineProps({ ticket: Object });
+const props = defineProps({ ticket: Object, attachmentsEnabled: { type: Boolean, default: true } });
 const page = usePage();
 
 const isResolved = ['resolved', 'closed'].includes(props.ticket.status);
@@ -63,7 +63,10 @@ function reopenTicket() {
         </div>
         <div v-if="ticket.status !== 'closed'" class="rounded-lg border border-gray-200 bg-white p-4">
             <h2 class="mb-4 text-lg font-semibold text-gray-900">Reply</h2>
-            <ReplyComposer :action="route('escalated.customer.tickets.reply', ticket.reference)" />
+            <ReplyComposer
+                :action="route('escalated.customer.tickets.reply', ticket.reference)"
+                :attachments-enabled="attachmentsEnabled"
+            />
         </div>
     </EscalatedLayout>
 </template>

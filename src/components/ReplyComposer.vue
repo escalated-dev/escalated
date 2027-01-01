@@ -13,6 +13,7 @@ const props = defineProps({
     placeholder: { type: String, default: 'Type your reply...' },
     submitLabel: { type: String, default: null },
     typingEndpoint: { type: String, default: '' },
+    attachmentsEnabled: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['submit']);
@@ -114,7 +115,7 @@ function submit() {
     const payload = {
         body: body.value,
         is_internal_note: isNote.value,
-        attachments: files.value,
+        ...(props.attachmentsEnabled && { attachments: files.value }),
     };
 
     emit('submit', payload);
@@ -204,7 +205,7 @@ const buttonLabel = computed(() => {
             />
         </div>
 
-        <FileDropzone class="mt-2" @files="handleFiles" />
+        <FileDropzone v-if="attachmentsEnabled" class="mt-2" @files="handleFiles" />
 
         <div v-if="files.length" class="mt-2 space-y-1">
             <div v-for="(file, i) in files" :key="i" class="flex items-center gap-2 text-sm text-gray-400">
@@ -302,7 +303,7 @@ const buttonLabel = computed(() => {
             />
         </div>
 
-        <FileDropzone class="mt-2" @files="handleFiles" />
+        <FileDropzone v-if="attachmentsEnabled" class="mt-2" @files="handleFiles" />
 
         <div v-if="files.length" class="mt-2 space-y-1">
             <div v-for="(file, i) in files" :key="i" class="flex items-center gap-2 text-sm text-gray-600">

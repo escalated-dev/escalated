@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick, reactive } from 'vue';
 import { router } from '@inertiajs/core';
 import CustomerCreate from '../../src/pages/Customer/Create.vue';
+import CustomerShow from '../../src/pages/Customer/Show.vue';
 import GuestCreate from '../../src/pages/Guest/Create.vue';
 
 const state = vi.hoisted(() => ({ page: null }));
@@ -33,14 +34,28 @@ for (const [name, page] of [
     ['guest', GuestCreate],
 ]) {
     describe(`files on the ${name} ticket form`, () => {
-        beforeEach(() => {
+        const render = (props) => {
             wrapper = mount(page, {
-                props: { departments: [], priorities: ['medium'] },
+                props: { departments: [], priorities: ['medium'], ...props },
                 global: {
                     stubs: { EscalatedLayout: { template: '<main><slot /></main>' }, PluginSlot: true },
                     mocks: { route: globalThis.route },
                 },
             });
+        };
+        beforeEach(() => render());
+
+        it('asks for no files and sends none when the backend takes none', async () => {
+            wrapper.unmount();
+            render({ attachmentsEnabled: false });
+            const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+            expect(wrapper.find('input[type="file"]').exists()).toBe(false);
+            expect(wrapper.text()).not.toContain('Attachments');
+
+            await wrapper.get('form').trigger('submit');
+            await flushPromises();
+            expect(post.mock.calls[0][1]).toHaveProperty('subject');
+            expect(post.mock.calls[0][1]).not.toHaveProperty('attachments');
         });
 
         it('lists the chosen files and sends them', async () => {
@@ -84,3 +99,28 @@ for (const [name, page] of [
         });
     });
 }
+
+describe('files on a customer reply', () => {
+    it.each([
+        ['offers them by default', {}, true],
+        ['leaves them out when the backend takes none', { attachmentsEnabled: false }, false],
+    ])('%s', async (_, props, offered) => {
+        wrapper = mount(CustomerShow, {
+            props: { ticket: { reference: 'ESC-1', subject: 'Hello', status: 'open', replies: [] }, ...props },
+            global: {
+                stubs: { EscalatedLayout: { template: '<main><slot /></main>' }, PluginSlot: true },
+                mocks: { route: globalThis.route },
+            },
+        });
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        expect(wrapper.find('input[type="file"]').exists()).toBe(offered);
+
+        await wrapper.get('textarea').setValue('Any news?');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Send Reply')
+            .trigger('click');
+        expect(post.mock.calls[0][1].body).toBe('Any news?');
+        expect('attachments' in post.mock.calls[0][1]).toBe(offered);
+    });
+});
