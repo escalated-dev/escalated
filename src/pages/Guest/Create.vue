@@ -27,10 +27,14 @@ const form = useForm({
 });
 
 // Refusals come for the list (`attachments`) or for one file (`attachments.0`).
-const attachmentError = computed(() => {
-    const key = Object.keys(form.errors).find((name) => name === 'attachments' || name.startsWith('attachments.'));
-    return key ? form.errors[key] : '';
-});
+const attachmentErrors = computed(() =>
+    Object.keys(form.errors).filter((name) => name === 'attachments' || name.startsWith('attachments.')),
+);
+const attachmentError = computed(() => form.errors[attachmentErrors.value[0]] ?? '');
+watch(
+    () => form.attachments,
+    () => attachmentErrors.value.length && form.clearErrors(...attachmentErrors.value),
+);
 
 const page = usePage();
 const context = () =>
