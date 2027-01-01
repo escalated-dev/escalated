@@ -27,7 +27,7 @@ watch([url, () => props.ticketReference], reset);
 function onKeydown(event) {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
-    search(event.target.value, { immediate: true });
+    if (!event.repeat) search(event.target.value, { immediate: true });
 }
 
 function onSearch(event) {

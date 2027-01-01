@@ -62,6 +62,7 @@ describe('KnowledgePanel', () => {
         await input.trigger('keydown', { key: 'Enter', isComposing: true });
         expect(fetch).not.toHaveBeenCalled();
         await input.trigger('keydown', { key: 'Enter' });
+        await input.trigger('keydown', { key: 'Enter', repeat: true });
         expect(fetch).toHaveBeenCalledTimes(1);
         vi.advanceTimersByTime(500);
         await flushPromises();
