@@ -8,6 +8,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 - The widget bundle now includes Vue 3.5.48.
 
+### Fixed
+
+- Live chat: the box is cleared as soon as a message is sent, so text typed meanwhile is not added to it. A refused message comes back once the box is free.
+
 ## [0.12.16] - 2026-12-30
 
 ### Fixed

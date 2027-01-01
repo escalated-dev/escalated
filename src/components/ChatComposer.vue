@@ -27,6 +27,8 @@ const isNote = ref(false);
 const files = ref([]);
 const submitting = ref(false);
 const sendFailed = ref(false);
+// Refused messages waiting for the box to be free again.
+const unsent = ref([]);
 const textareaRef = ref(null);
 const mentionDropdownRef = ref(null);
 
@@ -55,13 +57,14 @@ function handleMentionSelect(agent) {
 let lastTypingSent = 0;
 let typingTimer = null;
 
-let sendVersion = 0;
+let sessionVersion = 0;
 
 function resetSession() {
-    sendVersion++;
+    sessionVersion++;
     window.clearTimeout(typingTimer);
     lastTypingSent = 0;
     sendFailed.value = false;
+    unsent.value = [];
     submitting.value = false;
     body.value = '';
     files.value = [];
@@ -138,25 +141,44 @@ function uploadBody(payload) {
     return form;
 }
 
+/** Put the oldest refused message back in the box, unless the agent is writing there. */
+function restoreUnsent() {
+    if (!unsent.value.length || body.value.trim() || files.value.length) return;
+    const [payload, ...rest] = unsent.value;
+    unsent.value = rest;
+    body.value = payload.body;
+    files.value = payload.attachments;
+    isNote.value = payload.is_internal_note;
+    sendFailed.value = true;
+}
+
 async function submit() {
     if (!body.value.trim() || submitting.value || props.disabled) return;
-    const version = ++sendVersion;
+    const version = sessionVersion;
     sendFailed.value = false;
-    submitting.value = true;
+    // A host that sends the messages itself takes the next one at any time.
+    submitting.value = !!props.sendEndpoint;
     window.clearTimeout(typingTimer);
     lastTypingSent = 0;
 
     const payload = {
         body: body.value,
         is_internal_note: isNote.value,
-        attachments: files.value,
+        attachments: [...files.value],
     };
 
     // Vue events discard return values. A host that sends the message itself
-    // can register its delivery promise synchronously, before we clear the draft.
+    // can register its delivery promise synchronously, so a refusal is noticed.
     let delivery;
     if (props.sendEndpoint) emit('send', payload);
     else emit('send', payload, (promise) => (delivery = promise));
+
+    // Cleared at once: what is typed while this is sending is the next message.
+    closeMentions();
+    body.value = '';
+    files.value = [];
+    isNote.value = false;
+    textareaRef.value?.focus();
 
     try {
         if (props.sendEndpoint) {
@@ -171,23 +193,13 @@ async function submit() {
             await delivery;
         }
     } catch {
-        if (version !== sendVersion) return;
-        sendFailed.value = true;
-        submitting.value = false;
-        return;
+        if (version !== sessionVersion) return;
+        unsent.value = [...unsent.value, payload];
     }
 
-    if (version !== sendVersion) return;
+    if (version !== sessionVersion) return;
     submitting.value = false;
-    if (body.value !== payload.body || isNote.value !== payload.is_internal_note || files.value !== payload.attachments)
-        return;
-    closeMentions();
-    body.value = '';
-    files.value = [];
-    isNote.value = false;
-
-    // Re-focus textarea
-    textareaRef.value?.focus();
+    restoreUnsent();
 }
 </script>
 
@@ -263,7 +275,10 @@ async function submit() {
             </span>
         </div>
 
-        <p v-if="sendFailed" role="alert" class="px-3 pt-2 text-sm text-rose-600">{{ t('chat.send_failed') }}</p>
+        <div v-if="sendFailed || unsent.length" role="alert" class="px-3 pt-2 text-sm text-rose-600">
+            <p>{{ t('chat.send_failed') }}</p>
+            <p v-for="(message, i) in unsent" :key="i" class="whitespace-pre-wrap break-words">{{ message.body }}</p>
+        </div>
 
         <!-- Input row -->
         <div class="flex items-end gap-2 p-3">

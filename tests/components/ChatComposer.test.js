@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { computed } from 'vue';
 import ChatComposer from '../../src/components/ChatComposer.vue';
 
@@ -61,6 +61,76 @@ describe('ChatComposer', () => {
             wrapper.unmount();
             vi.unstubAllGlobals();
         }
+    });
+
+    it.each(['endpoint', 'host'])('sends each line once when the agent keeps typing (%s)', async (kind) => {
+        const finish = [];
+        const wait = () => new Promise((resolve) => finish.push(resolve));
+        vi.stubGlobal('fetch', vi.fn(wait));
+        const sent = [];
+        const wrapper = mountComposer({
+            sendEndpoint: kind === 'endpoint' ? '/messages' : '',
+            onSend: (payload, waitUntil) => {
+                sent.push(payload.body);
+                waitUntil?.(wait());
+            },
+        });
+        try {
+            const input = wrapper.get('textarea');
+            await input.setValue('Hello');
+            await input.trigger('keydown', { key: 'Enter' });
+            expect(input.element.value).toBe('');
+            await input.setValue(input.element.value + 'Next');
+            finish[0]({ ok: true });
+            await flushPromises();
+            expect(input.element.value).toBe('Next');
+            await input.trigger('keydown', { key: 'Enter' });
+            expect(sent).toEqual(['Hello', 'Next']);
+        } finally {
+            wrapper.unmount();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('does not hold back the next line while the host is still sending the first', async () => {
+        const wrapper = mountComposer({ onSend: (_, waitUntil) => void waitUntil(new Promise(() => {})) });
+        const input = wrapper.get('textarea');
+        for (const line of ['One', 'Two']) {
+            await input.setValue(line);
+            await input.trigger('keydown', { key: 'Enter' });
+        }
+        expect(wrapper.emitted('send').map(([payload]) => payload.body)).toEqual(['One', 'Two']);
+        wrapper.unmount();
+    });
+
+    it('shows a refused line beside newer text, then puts it back once the box is free', async () => {
+        const settle = [];
+        const wrapper = mountComposer({
+            allowNotes: true,
+            onSend: (_, waitUntil) =>
+                void waitUntil(new Promise((resolve, reject) => settle.push({ resolve, reject }))),
+        });
+        const input = wrapper.get('textarea');
+        await wrapper.get('[aria-label="Internal note"]').trigger('click');
+        await input.setValue('First note');
+        await input.trigger('keydown', { key: 'Enter' });
+        await input.setValue('Newer text');
+        settle[0].reject(new Error('refused'));
+        await flushPromises();
+        expect(input.element.value).toBe('Newer text');
+        expect(wrapper.get('[role="alert"]').text()).toContain('First note');
+
+        await input.trigger('keydown', { key: 'Enter' });
+        settle[1].resolve();
+        await flushPromises();
+        expect(input.element.value).toBe('First note');
+        await input.trigger('keydown', { key: 'Enter' });
+        expect(wrapper.emitted('send').map(([p]) => [p.body, p.is_internal_note])).toEqual([
+            ['First note', true],
+            ['Newer text', false],
+            ['First note', true],
+        ]);
+        wrapper.unmount();
     });
 
     it.each([false, true])('preserves newer chat text if a send finishes late (switch=%s)', async (change) => {
