@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TagPicker from '../../src/components/TagPicker.vue';
+import { useKeyboardShortcuts } from '../../src/composables/useKeyboardShortcuts';
 
 const tags = [
     { id: 1, name: 'Billing' },
@@ -49,6 +50,31 @@ describe('TagPicker', () => {
         await wrapper.setProps({ modelValue: [2] });
         await input.trigger('keydown', { key: 'Enter', repeat: true });
         expect(wrapper.emitted('update:modelValue')).toEqual([[[2]]]);
+    });
+    it('toggles the focused tag with Enter while the page has its own Enter shortcut', () => {
+        const openTicket = vi.fn();
+        const page = mount({ setup: () => useKeyboardShortcuts({ Enter: openTicket }), render: () => null });
+        picker();
+        const row = wrapper.findAll('button')[2].element;
+        // A browser clicks the focused button on Enter unless the key was prevented.
+        const press = (repeat) => {
+            const event = new window.KeyboardEvent('keydown', {
+                key: 'Enter',
+                repeat,
+                bubbles: true,
+                cancelable: true,
+            });
+            if (row.dispatchEvent(event)) row.click();
+        };
+        try {
+            row.focus();
+            press(false);
+            press(true);
+            expect(wrapper.emitted('update:modelValue')).toEqual([[[3]]]);
+            expect(openTicket).not.toHaveBeenCalled();
+        } finally {
+            page.unmount();
+        }
     });
     it('ignores Enter during composition or when nothing matches', async () => {
         const input = picker();
