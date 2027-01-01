@@ -724,6 +724,7 @@
         "Escalated/Admin/Tickets/Show": {
             "props": [
                 "agents",
+                "attachmentsEnabled",
                 "cannedResponses",
                 "departments",
                 "followers_count",
