@@ -15,6 +15,7 @@ const isResolved = ['resolved', 'closed'].includes(props.ticket.status);
 const replyForm = useForm({ body: '', attachments: [] });
 const showCopied = ref(false);
 const copyFailed = ref(false);
+let copiedTimer;
 
 function submitReply() {
     replyForm.post(route('escalated.guest.tickets.reply', props.token), {
@@ -24,10 +25,12 @@ function submitReply() {
 
 async function copyLink() {
     copyFailed.value = false;
+    showCopied.value = false;
+    clearTimeout(copiedTimer);
     try {
         await navigator.clipboard.writeText(window.location.href);
         showCopied.value = true;
-        setTimeout(() => (showCopied.value = false), 2000);
+        copiedTimer = setTimeout(() => (showCopied.value = false), 2000);
     } catch {
         // No clipboard (it needs HTTPS), or the browser refused.
         copyFailed.value = true;
