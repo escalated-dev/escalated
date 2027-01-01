@@ -8,6 +8,8 @@ import { requestHeaders } from '../utils/http';
 
 const props = defineProps({
     sessionId: { type: [String, Number], default: null },
+    /** Whose unsent text this is. Defaults to the session, or to the send URL without one. */
+    draftKey: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
     allowNotes: { type: Boolean, default: false },
     allowAttachments: { type: Boolean, default: true },
@@ -59,13 +61,14 @@ let lastTypingSent = 0;
 let typingTimer = null;
 
 let sessionVersion = 0;
+const chatKey = computed(() => props.draftKey || (props.sessionId ?? props.sendEndpoint));
 // What was left unsent in each chat, until this composer is unmounted.
 const drafts = new Map();
 
 watch(
-    () => props.sessionId,
-    (session, previous) => {
-        if (previous != null) {
+    chatKey,
+    (key, previous) => {
+        if (previous !== '') {
             drafts.set(previous, {
                 body: body.value,
                 files: files.value,
@@ -79,8 +82,8 @@ watch(
         lastTypingSent = 0;
         submitting.value = false;
         closeMentions();
-        const draft = drafts.get(session);
-        drafts.delete(session);
+        const draft = drafts.get(key);
+        drafts.delete(key);
         body.value = draft?.body ?? '';
         files.value = draft?.files ?? [];
         isNote.value = draft?.isNote ?? false;
@@ -176,7 +179,7 @@ function restoreUnsent() {
 async function submit() {
     if (!body.value.trim() || submitting.value || props.disabled) return;
     const version = sessionVersion;
-    const session = props.sessionId;
+    const key = chatKey.value;
     sendFailed.value = false;
     // A host that sends the messages itself takes the next one at any time.
     submitting.value = !!props.sendEndpoint;
@@ -216,11 +219,11 @@ async function submit() {
         }
     } catch {
         if (version !== sessionVersion) toast(t('chat.send_failed'), 'error');
-        const draft = drafts.get(session);
+        const draft = drafts.get(key);
         // Kept with its own chat, which may no longer be the one on screen.
         if (draft) draft.unsent = [...draft.unsent, payload];
-        else if (session === props.sessionId) unsent.value = [...unsent.value, payload];
-        if (version !== sessionVersion && session === props.sessionId) restoreUnsent();
+        else if (key === chatKey.value) unsent.value = [...unsent.value, payload];
+        if (version !== sessionVersion && key === chatKey.value) restoreUnsent();
     }
 
     if (version !== sessionVersion) return;

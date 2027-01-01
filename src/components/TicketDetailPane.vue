@@ -1387,6 +1387,7 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                         >
                             <ChatComposer
                                 :session-id="ticket.chat_session_id"
+                                :draft-key="ticket.reference"
                                 :send-endpoint="chat.sendEndpoint || ''"
                                 :typing-endpoint="chat.typingEndpoint || ''"
                                 :allow-attachments="chat.allowAttachments !== false"
