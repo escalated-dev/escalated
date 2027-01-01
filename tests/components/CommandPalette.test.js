@@ -17,6 +17,39 @@ afterEach(() => {
 const options = () => wrapper.findAll('[role="option"]').map((o) => o.text().trim());
 
 describe('CommandPalette', () => {
+    it.each(['Escape', 'Enter', 'ArrowDown'])('does not consume %s during IME input', async (key) => {
+        mountPalette([
+            { id: 'first', label: 'First' },
+            { id: 'second', label: 'Second' },
+        ]);
+        await wrapper.get('input').trigger('keydown', { key, isComposing: true });
+        expect(wrapper.emitted('run')).toBeUndefined();
+        expect(wrapper.emitted('update:open')).toBeUndefined();
+        expect(wrapper.get('[aria-selected="true"]').text()).toBe('First');
+    });
+
+    it('scrolls to the last result when ArrowUp wraps around', async () => {
+        mountPalette(Array.from({ length: 30 }, (_, id) => ({ id: String(id), label: 'Command ' + id })));
+        const last = wrapper.findAll('[role="option"]').at(-1);
+        const scroll = vi.fn();
+        last.element.scrollIntoView = scroll;
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowUp' });
+        expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    });
+
+    it('uses visual order when commands from the same group are interleaved', async () => {
+        mountPalette([
+            { id: 'a', label: 'First', group: 'Tickets' },
+            { id: 'b', label: 'Third', group: 'Settings' },
+            { id: 'c', label: 'Second', group: 'Tickets' },
+        ]);
+        expect(options()).toEqual(['First', 'Second', 'Third']);
+        await wrapper.get('input').trigger('keydown', { key: 'ArrowDown' });
+        expect(wrapper.get('[aria-selected="true"]').text()).toBe('Second');
+        await wrapper.get('input').trigger('keydown', { key: 'Enter' });
+        expect(wrapper.emitted('run')[0][0].id).toBe('c');
+    });
+
     it('renders nothing while closed', () => {
         wrapper = mount(CommandPalette, { props: { open: false } });
         expect(wrapper.find('[role="dialog"]').exists()).toBe(false);

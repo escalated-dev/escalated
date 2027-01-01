@@ -61,17 +61,20 @@ const items = computed(() => {
 
 const grouped = computed(() => {
     const groups = [];
-    items.value.forEach((item, index) => {
+    items.value.forEach((item) => {
         const name = item.group || t('agent_panel.palette.group_actions');
         let group = groups.find((g) => g.name === name);
         if (!group) {
             group = { name, items: [] };
             groups.push(group);
         }
-        group.items.push({ item, index });
+        group.items.push(item);
     });
-    return groups;
+    let index = 0;
+    return groups.map(({ name, items }) => ({ name, items: items.map((item) => ({ item, index: index++ })) }));
 });
+
+const ordered = computed(() => grouped.value.flatMap((group) => group.items.map((entry) => entry.item)));
 
 watch(items, () => {
     activeIndex.value = 0;
@@ -113,17 +116,28 @@ function choose(item) {
     }
 }
 
+function moveTo(index) {
+    activeIndex.value = index;
+    nextTick(() => {
+        inputRef.value
+            ?.closest('[role="dialog"]')
+            ?.querySelector('[aria-selected="true"]')
+            ?.scrollIntoView?.({ block: 'nearest' });
+    });
+}
+
 function onKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
     const count = items.value.length;
     if (event.key === 'ArrowDown') {
         event.preventDefault();
-        if (count) activeIndex.value = (activeIndex.value + 1) % count;
+        if (count) moveTo((activeIndex.value + 1) % count);
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        if (count) activeIndex.value = (activeIndex.value - 1 + count) % count;
+        if (count) moveTo((activeIndex.value - 1 + count) % count);
     } else if (event.key === 'Enter') {
         event.preventDefault();
-        choose(items.value[activeIndex.value]);
+        choose(ordered.value[activeIndex.value]);
     } else if (event.key === 'Escape') {
         event.preventDefault();
         close();

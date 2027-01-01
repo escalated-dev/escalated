@@ -49,6 +49,17 @@ describe('useKeyboardShortcuts', () => {
         expect(event.defaultPrevented).toBe(false);
     });
 
+    it('does not complete a sequence across an intercepted keystroke', () => {
+        const shortcut = vi.fn();
+        wrapper = mountWithShortcuts({ 'g i': shortcut });
+        pressKey('g');
+        const consumed = new window.KeyboardEvent('keydown', { key: 'x', cancelable: true });
+        consumed.preventDefault();
+        document.dispatchEvent(consumed);
+        pressKey('i');
+        expect(shortcut).not.toHaveBeenCalled();
+    });
+
     it('respects events already handled by another control', () => {
         const handler = vi.fn();
         wrapper = mountWithShortcuts({ r: handler });
