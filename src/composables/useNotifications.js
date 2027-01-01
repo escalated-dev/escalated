@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import { requestJson, routeOr } from '../utils/agentApi';
 
 /**
@@ -6,77 +6,46 @@ import { requestJson, routeOr } from '../utils/agentApi';
  *
  * Available when the backend shares `escalated.notifications` and has the
  * route `escalated.agent.notifications.index`; otherwise the bell is not
- * shown. The unread count starts from the shared prop and follows every
- * answer from the backend. Items load when the popover opens, newest first,
- * a page at a time.
+ * shown. The unread count starts from the shared prop. Items load when the
+ * popover opens, newest first, a page at a time.
+ *
+ * The backend decides what is read. A read shows at once, but only while its
+ * own request is open. When the last one is answered the first page and the
+ * count are fetched again and replace what is here.
  */
+const QUIET_MS = 1000;
+
+const count = ref(0);
 const rows = ref([]);
 const page = ref(0);
 const lastPage = ref(0);
 const loading = ref(false);
 const failed = ref(false);
 const unreadOnly = ref(false);
+/** The open read requests: `{ ids, all }`, the rows each one covers. */
+const pending = shallowRef([]);
+
+// Only the newest feed request counts. `missed` is set when something changed
+// while it was open, so its answer may be out of date.
 let request = 0;
-let generation = 0;
-// The popover may never have been opened, so the rows alone cannot deduplicate broadcasts.
-const recentIds = new Set();
+let fetching = false;
+let missed = false;
+let timer = null;
+// Whether this tab has changed the count, so a page may carry an older one.
+let counted = false;
 
-// Read state goes by notification id, as a reload replaces the rows. A request
-// that is still open is laid over the last settled state, so one that fails
-// only has to be taken away again.
-const settledCount = ref(0);
-const readIds = ref(new Set());
-const openReads = ref(new Set());
-/** The open mark-all requests, oldest first: `{ arrivals }`, the ids broadcast since each began. */
-const openBulks = ref([]);
-let lastBulk = null;
-
-// A count from the backend holds only if no read or broadcast came between
-// asking for it and getting it. Otherwise one fresh count is fetched once
-// every request has settled.
-let changes = 0;
-let openWrites = 0;
-let stale = false;
-
-const newestBulk = computed(() => openBulks.value[openBulks.value.length - 1]);
-
-function isRead(row) {
-    const { id } = row;
-    if (row.read_at || readIds.value.has(id) || openReads.value.has(id)) return true;
-    return !!newestBulk.value && !newestBulk.value.arrivals.has(id);
-}
-
-const items = computed(() =>
-    rows.value.map((row) => (!row.read_at && isRead(row) ? { ...row, read_at: new Date().toISOString() } : row)),
-);
-
-const unreadCount = computed(() => {
-    if (!newestBulk.value) return Math.max(0, settledCount.value - openReads.value.size);
-    return [...newestBulk.value.arrivals].filter((id) => !openReads.value.has(id)).length;
+const items = computed(() => {
+    if (!page.value) return [];
+    const read = new Set(pending.value.flatMap(({ ids }) => ids));
+    return rows.value.map((row) =>
+        !row.read_at && read.has(row.id) ? { ...row, read_at: new Date().toISOString() } : row,
+    );
 });
 
-function takeCount(value, since) {
-    if (typeof value !== 'number' || value < 0) return;
-    if (!openWrites && changes === since) settledCount.value = value;
-    else stale = true;
-}
-
-async function refreshCount() {
-    if (!stale || openWrites) return;
-    const url = notificationRoutes().index;
-    if (!url) return;
-    stale = false;
-    const mine = generation;
-    const since = changes;
-    try {
-        const data = await requestJson(url);
-        if (mine !== generation) return;
-        takeCount(data?.unread_count, since);
-        refreshCount();
-    } catch {
-        // The count kept here stands until the next answer.
-    }
-}
+const unreadCount = computed(() => {
+    if (pending.value.some(({ all }) => all)) return items.value.filter((item) => !item.read_at).length;
+    return Math.max(0, count.value - pending.value.length);
+});
 
 export function notificationRoutes() {
     return {
@@ -86,56 +55,71 @@ export function notificationRoutes() {
     };
 }
 
-/** Take the count the backend shares on each page. */
-export function syncNotificationCount(shared) {
-    takeCount(shared?.unread_count, changes);
+function setCount(value) {
+    if (typeof value === 'number' && value >= 0) count.value = value;
 }
 
-async function load(next = 1) {
+/** Take the count the backend shares on each page. */
+export function syncNotificationCount(shared) {
+    const before = count.value;
+    setCount(shared?.unread_count);
+    if (counted && count.value !== before) refreshSoon();
+}
+
+async function load(next = 1, { quiet = false } = {}) {
     const url = notificationRoutes().index;
     if (!url) return;
     const mine = ++request;
-    const since = changes;
-    const bulk = lastBulk;
-    loading.value = true;
-    failed.value = false;
+    // An older page does not stand in for the first page it interrupts.
+    missed = fetching && next > 1;
+    fetching = true;
+    if (next === 1) clearTimeout(timer);
+    if (!quiet) {
+        loading.value = true;
+        failed.value = false;
+    }
     try {
         const data = await requestJson(url, {
             params: { page: next, unread: unreadOnly.value ? 1 : undefined },
         });
         if (mine !== request) return;
-        const combined = next === 1 ? [] : [...rows.value];
-        const seen = new Set(combined.map((row) => row.id));
-        for (const row of Array.isArray(data?.data) ? data.data : []) {
-            if (row?.id == null || seen.has(row.id)) continue;
-            seen.add(row.id);
-            // Everything was marked read after this page was asked for.
-            if (lastBulk !== bulk && !lastBulk.arrivals.has(row.id)) readIds.value.add(row.id);
-            combined.push(row);
-        }
-        rows.value = combined;
-        dropRead();
+        const answer = Array.isArray(data?.data) ? data.data.filter((row) => row?.id != null) : [];
+        const byId = new Map(next === 1 ? [] : rows.value.map((row) => [row.id, row]));
+        for (const row of answer) if (!byId.has(row.id)) byId.set(row.id, row);
+        rows.value = [...byId.values()];
         page.value = data?.meta?.current_page ?? next;
         lastPage.value = data?.meta?.last_page ?? next;
-        takeCount(data?.unread_count, since);
-        refreshCount();
+        setCount(data?.unread_count);
     } catch {
-        if (mine === request) failed.value = true;
+        if (mine === request && !quiet) failed.value = true;
     } finally {
-        if (mine === request) loading.value = false;
+        if (mine === request) {
+            fetching = false;
+            loading.value = false;
+            if (missed) refreshSoon();
+        }
     }
 }
 
-/** The unread view drops a row once the backend has marked it read. */
-function dropRead() {
-    if (unreadOnly.value) rows.value = rows.value.filter((row) => !row.read_at && !readIds.value.has(row.id));
+function refresh() {
+    timer = null;
+    // The last open read asks again when it is answered.
+    if (pending.value.length) return;
+    if (fetching) missed = true;
+    else load(1, { quiet: true });
 }
 
-/** Post a read; `settle(ok)` moves it from open to settled. Resolves with whether it worked. */
-async function post(url, settle) {
-    const mine = generation;
-    const since = ++changes;
-    openWrites++;
+/** Refresh once nothing has changed for a moment. */
+function refreshSoon() {
+    clearTimeout(timer);
+    timer = setTimeout(refresh, QUIET_MS);
+}
+
+/** Post a read and show it while the request is open. Resolves with whether it worked. */
+async function post(url, ids, all = false) {
+    const read = { ids, all };
+    pending.value = [...pending.value, read];
+    counted = true;
     let data;
     let ok = true;
     try {
@@ -143,63 +127,41 @@ async function post(url, settle) {
     } catch {
         ok = false;
     }
-    if (mine !== generation) return false;
-    openWrites--;
-    settle(ok);
-    dropRead();
-    if (ok) takeCount(data?.unread_count, since);
-    changes++;
-    refreshCount();
+    if (!pending.value.includes(read)) return false;
+    pending.value = pending.value.filter((open) => open !== read);
+    if (ok) {
+        // Stands in until the fresh answer, or when that one fails.
+        for (const row of rows.value) if (ids.includes(row.id)) row.read_at ||= new Date().toISOString();
+        setCount(data?.unread_count);
+    }
+    refresh();
     return ok;
 }
 
 async function markRead(item) {
-    if (!item || isRead(item)) return;
-    const { id } = item;
-    const url = notificationRoutes().read(id);
-    if (!url) return;
-    openReads.value.add(id);
-    return post(url, (ok) => {
-        const counted = openReads.value.delete(id);
-        if (!ok) return;
-        readIds.value.add(id);
-        if (counted) settledCount.value = Math.max(0, settledCount.value - 1);
-        for (const bulk of openBulks.value) bulk.arrivals.delete(id);
-    });
+    if (!item || item.read_at) return;
+    const url = notificationRoutes().read(item.id);
+    if (url) return post(url, [item.id]);
 }
 
 async function markAllRead() {
     const url = notificationRoutes().readAll;
     if (!url) return false;
-    openBulks.value.push({ arrivals: new Set() });
-    const bulk = newestBulk.value;
-    return post(url, (ok) => {
-        if (!ok) {
-            openBulks.value = openBulks.value.filter((open) => open !== bulk);
-            return;
-        }
-        // This one covers every older mark-all, so those are settled with it.
-        const index = openBulks.value.indexOf(bulk);
-        if (index < 0) return;
-        openBulks.value = openBulks.value.slice(index + 1);
-        lastBulk = bulk;
-        settledCount.value = bulk.arrivals.size;
-        for (const { id } of rows.value) if (!bulk.arrivals.has(id)) readIds.value.add(id);
-        for (const id of [...openReads.value]) if (!bulk.arrivals.has(id)) openReads.value.delete(id);
-    });
+    return post(
+        url,
+        rows.value.map((row) => row.id),
+        true,
+    );
 }
 
 /** A notification broadcast on the agent's channel. */
 function receive(item) {
-    if (!item || item.id == null || recentIds.has(item.id)) return;
-    recentIds.add(item.id);
-    if (recentIds.size > 200) recentIds.delete(recentIds.values().next().value);
-    if (rows.value.some((row) => row.id === item.id)) return;
-    if (page.value > 0 && (!unreadOnly.value || !item.read_at)) rows.value = [item, ...rows.value];
-    if (item.read_at) return;
-    changes++;
-    settledCount.value++;
-    for (const bulk of openBulks.value) bulk.arrivals.add(item.id);
+    if (!item || item.id == null || rows.value.some((row) => row.id === item.id)) return;
+    if (!unreadOnly.value || !item.read_at) rows.value = [item, ...rows.value];
+    if (!item.read_at) count.value++;
+    counted = true;
+    if (fetching) missed = true;
+    else if (timer) refreshSoon();
 }
 
 function setUnreadOnly(value) {
@@ -211,23 +173,19 @@ function setUnreadOnly(value) {
 }
 
 export function resetNotifications() {
-    generation++;
-    recentIds.clear();
-    settledCount.value = 0;
-    readIds.value = new Set();
-    openReads.value = new Set();
-    openBulks.value = [];
-    lastBulk = null;
-    changes = 0;
-    openWrites = 0;
-    stale = false;
+    request++;
+    clearTimeout(timer);
+    fetching = false;
+    missed = false;
+    counted = false;
+    pending.value = [];
+    count.value = 0;
     rows.value = [];
     page.value = 0;
     lastPage.value = 0;
     loading.value = false;
     failed.value = false;
     unreadOnly.value = false;
-    request++;
 }
 
 export function useNotifications() {

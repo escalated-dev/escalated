@@ -150,7 +150,7 @@ describe('Notification bell', () => {
         await bell().trigger('click');
         await flushPromises();
         await wrapper.get('[data-testid="esc-notification"]').trigger('click');
-        expect(fetch).toHaveBeenLastCalledWith(
+        expect(fetch).toHaveBeenCalledWith(
             '/support/agent/notifications/n-1/read',
             expect.objectContaining({ method: 'POST' }),
         );
@@ -175,12 +175,14 @@ describe('Notification bell', () => {
     it('marks all read', async () => {
         answers.push(page([item(1), item(2)]));
         answers.push({ ok: true, json: () => Promise.resolve({ unread_count: 0 }) });
+        const read_at = new Date().toISOString();
+        answers.push(page([item(1, { read_at }), item(2, { read_at })], undefined, 0));
         mountShell();
         await bell().trigger('click');
         await flushPromises();
         await wrapper.get('[data-testid="esc-notifications-read-all"]').trigger('click');
         await flushPromises();
-        expect(fetch).toHaveBeenLastCalledWith('/support/agent/notifications/read-all', expect.anything());
+        expect(fetch).toHaveBeenCalledWith('/support/agent/notifications/read-all', expect.anything());
         expect(wrapper.findAll('[data-unread="true"]')).toHaveLength(0);
         expect(wrapper.find('[data-testid="esc-notifications-count"]').exists()).toBe(false);
     });
@@ -188,6 +190,7 @@ describe('Notification bell', () => {
     it('puts things back when mark all read fails', async () => {
         answers.push(page([item(1)]));
         answers.push({ ok: false, status: 500 });
+        answers.push(page([item(1)]));
         mountShell();
         await bell().trigger('click');
         await flushPromises();

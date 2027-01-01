@@ -10,7 +10,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ### Fixed
 
-- Notifications: the unread count stays right when two are marked read in quick succession.
+- Notifications: the list and the unread count are fetched again after something is marked read, so they match the backend when reads, new notifications and page loads overlap.
 
 ## [0.12.16] - 2026-12-30
 
