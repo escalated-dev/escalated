@@ -59,22 +59,42 @@ let lastTypingSent = 0;
 let typingTimer = null;
 
 let sessionVersion = 0;
+// What was left unsent in each chat, until this composer is unmounted.
+const drafts = new Map();
 
-function resetSession() {
+watch(
+    () => props.sessionId,
+    (session, previous) => {
+        if (previous != null) {
+            drafts.set(previous, {
+                body: body.value,
+                files: files.value,
+                isNote: isNote.value,
+                sendFailed: sendFailed.value,
+                unsent: unsent.value,
+            });
+        }
+        sessionVersion++;
+        window.clearTimeout(typingTimer);
+        lastTypingSent = 0;
+        submitting.value = false;
+        closeMentions();
+        const draft = drafts.get(session);
+        drafts.delete(session);
+        body.value = draft?.body ?? '';
+        files.value = draft?.files ?? [];
+        isNote.value = draft?.isNote ?? false;
+        sendFailed.value = draft?.sendFailed ?? false;
+        unsent.value = draft?.unsent ?? [];
+        restoreUnsent();
+    },
+);
+
+onBeforeUnmount(() => {
     sessionVersion++;
+    drafts.clear();
     window.clearTimeout(typingTimer);
-    lastTypingSent = 0;
-    sendFailed.value = false;
-    unsent.value = [];
-    submitting.value = false;
-    body.value = '';
-    files.value = [];
-    isNote.value = false;
-    closeMentions();
-}
-
-watch(() => props.sessionId, resetSession);
-onBeforeUnmount(resetSession);
+});
 
 function onInput() {
     if (isNote.value || props.disabled) return;
@@ -156,6 +176,7 @@ function restoreUnsent() {
 async function submit() {
     if (!body.value.trim() || submitting.value || props.disabled) return;
     const version = sessionVersion;
+    const session = props.sessionId;
     sendFailed.value = false;
     // A host that sends the messages itself takes the next one at any time.
     submitting.value = !!props.sendEndpoint;
@@ -194,12 +215,12 @@ async function submit() {
             await delivery;
         }
     } catch {
-        if (version !== sessionVersion) {
-            // The agent has moved on, so the alert here would not be about this chat.
-            toast(t('chat.send_failed'), 'error');
-            return;
-        }
-        unsent.value = [...unsent.value, payload];
+        if (version !== sessionVersion) toast(t('chat.send_failed'), 'error');
+        const draft = drafts.get(session);
+        // Kept with its own chat, which may no longer be the one on screen.
+        if (draft) draft.unsent = [...draft.unsent, payload];
+        else if (session === props.sessionId) unsent.value = [...unsent.value, payload];
+        if (version !== sessionVersion && session === props.sessionId) restoreUnsent();
     }
 
     if (version !== sessionVersion) return;

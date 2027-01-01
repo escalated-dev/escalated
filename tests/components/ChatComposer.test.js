@@ -165,6 +165,54 @@ describe('ChatComposer', () => {
         }
     });
 
+    it('keeps the unsent text, mode and refused message of each session', async () => {
+        const settle = [];
+        const wrapper = mountComposer({
+            sessionId: 1,
+            allowNotes: true,
+            onSend: (_, waitUntil) => void waitUntil(new Promise((_resolve, reject) => settle.push(reject))),
+        });
+        const input = wrapper.get('textarea');
+        const note = wrapper.get('[aria-label="Internal note"]');
+        await note.trigger('click');
+        await input.setValue('Note for one');
+        await wrapper.setProps({ sessionId: 2 });
+        expect(input.element.value).toBe('');
+        expect(note.classes().join(' ')).not.toContain('yellow');
+
+        await input.setValue('Line for two');
+        await input.trigger('keydown', { key: 'Enter' });
+        await wrapper.setProps({ sessionId: 1 });
+        expect(input.element.value).toBe('Note for one');
+        expect(note.classes().join(' ')).toContain('yellow');
+        settle[0](new Error('refused'));
+        await flushPromises();
+        expect(input.element.value).toBe('Note for one');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+        await wrapper.setProps({ sessionId: 2 });
+        expect(input.element.value).toBe('Line for two');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('puts a refused message back when the agent has already returned to its chat', async () => {
+        let refuse;
+        const wrapper = mountComposer({
+            sessionId: 1,
+            onSend: (_, waitUntil) => void waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
+        });
+        const input = wrapper.get('textarea');
+        await input.setValue('There and back');
+        await input.trigger('keydown', { key: 'Enter' });
+        await wrapper.setProps({ sessionId: 2 });
+        await wrapper.setProps({ sessionId: 1 });
+        refuse(new Error('refused'));
+        await flushPromises();
+        expect(input.element.value).toBe('There and back');
+        wrapper.unmount();
+    });
+
     it('uses multipart for files and JSON for text-only messages', async () => {
         const request = vi.fn().mockResolvedValue({ ok: true });
         vi.stubGlobal('fetch', request);
