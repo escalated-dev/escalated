@@ -17,7 +17,7 @@ const code = ref('');
 const incomplete = ref('');
 
 // The key an authenticator app asks for when the code cannot be scanned.
-const setupKey = computed(() => new window.URLSearchParams(props.qrUri.split('?')[1] ?? '').get('secret') ?? '');
+const setupKey = computed(() => new URLSearchParams(props.qrUri.split('?')[1] ?? '').get('secret') ?? '');
 
 watch(
     () => props.error,
