@@ -59,6 +59,24 @@ describe('import pages', () => {
         expect(wrapper.get('h2').text()).toContain('importing');
     });
 
+    it('does not poll when resuming leads to another page', async () => {
+        vi.useFakeTimers();
+        const visit = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(Progress, { job: { id: 'job-1', status: 'paused', platform: 'acme' } });
+        const fetch = vi.fn().mockResolvedValue({ json: async () => ({ status: 'paused' }) });
+        vi.stubGlobal('fetch', fetch);
+
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Resume')
+            .trigger('click');
+        wrapper.unmount();
+        visit.mock.calls[0][2].onSuccess();
+
+        await vi.advanceTimersByTimeAsync(9000);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('lets a start that failed be tried again', async () => {
         const visit = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(Review, { platform: 'acme' });

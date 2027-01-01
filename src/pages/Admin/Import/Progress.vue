@@ -10,6 +10,7 @@ const props = defineProps({
 
 const jobData = ref({ ...props.job });
 const polling = ref(null);
+let left = false;
 
 const isActive = computed(() => ['importing', 'authenticating', 'mapping'].includes(jobData.value.status));
 const isFinished = computed(() => ['completed', 'failed'].includes(jobData.value.status));
@@ -33,7 +34,7 @@ async function pollStatus() {
 }
 
 function startPolling() {
-    if (!polling.value) polling.value = setInterval(pollStatus, 3000);
+    if (!polling.value && !left) polling.value = setInterval(pollStatus, 3000);
 }
 
 function followActive() {
@@ -52,6 +53,7 @@ watch(
 );
 
 onUnmounted(() => {
+    left = true;
     if (polling.value) clearInterval(polling.value);
 });
 
