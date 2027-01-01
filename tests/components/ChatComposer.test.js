@@ -119,6 +119,10 @@ describe('ChatComposer', () => {
         await flushPromises();
         expect(input.element.value).toBe('Newer text');
         expect(wrapper.get('[role="alert"]').text()).toContain('First note');
+        // Long refused text scrolls in its own box, so the input stays on screen.
+        expect(wrapper.get('[data-testid="esc-chat-unsent"]').classes()).toEqual(
+            expect.arrayContaining(['max-h-24', 'overflow-y-auto']),
+        );
 
         await input.trigger('keydown', { key: 'Enter' });
         settle[1].resolve();

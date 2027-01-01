@@ -318,7 +318,11 @@ async function submit() {
 
         <div v-if="sendFailed || unsent.length" role="alert" class="px-3 pt-2 text-sm text-rose-600">
             <p>{{ t('chat.send_failed') }}</p>
-            <p v-for="(message, i) in unsent" :key="i" class="whitespace-pre-wrap break-words">{{ message.body }}</p>
+            <div v-if="unsent.length" class="max-h-24 overflow-y-auto" tabindex="0" data-testid="esc-chat-unsent">
+                <p v-for="(message, i) in unsent" :key="i" class="whitespace-pre-wrap break-words">
+                    {{ message.body }}
+                </p>
+            </div>
         </div>
 
         <!-- Input row -->
