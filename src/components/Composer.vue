@@ -161,7 +161,10 @@ draftSaved.value = !!body.value;
 // Without a draft key the action URLs tell one ticket from the next.
 const ticketKey = computed(() => props.draftKey || props.noteAction || props.replyAction);
 
+let ticketChanges = 0;
+
 function changeTicket(previousDraftKey) {
+    ticketChanges++;
     if (draftTimer) saveDraft(storageKey(currentMode.value, previousDraftKey));
     modeDrafts.clear();
     closeMentions();
@@ -466,6 +469,7 @@ function submit(thenStatus = null) {
     if (!action) return;
     submitting.value = true;
     const payload = { body: body.value, is_internal_note: mode === 'note', attachments: [...files.value] };
+    const changesBefore = ticketChanges;
     const sameTicket = () => ticket === ticketKey.value;
     const stillEditing = () => sameTicket() && mode === currentMode.value && body.value === payload.body;
     const sameFiles = (list) =>
@@ -484,7 +488,9 @@ function submit(thenStatus = null) {
             if (!flash.success && !flash.message) {
                 toast(mode === 'note' ? t('agent_panel.toast.note_added') : t('agent_panel.toast.reply_sent'));
             }
-            if (stillEditing() && sameFiles(files.value)) {
+            // Leaving a ticket drops its files, so coming back shows the sent text without them.
+            const filesDropped = ticketChanges !== changesBefore && !files.value.length;
+            if (stillEditing() && (filesDropped || sameFiles(files.value))) {
                 body.value = '';
                 files.value = [];
                 closeMentions();

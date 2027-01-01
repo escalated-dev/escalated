@@ -144,6 +144,26 @@ describe('Composer', () => {
         expect(input().element.value).toBe('');
     });
 
+    it.each([false, true])(
+        'clears a sent reply with files after the agent left and came back (new files=%s)',
+        async (added) => {
+            const paste = (name) =>
+                input().trigger('paste', { clipboardData: { files: [new window.File(['x'], name)] } });
+            mountComposer();
+            await input().setValue('See attached');
+            await paste('trace.log');
+            await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+            await wrapper.setProps({ draftKey: 'ESC-2' });
+            await wrapper.setProps({ draftKey: 'ESC-1' });
+            expect(input().element.value).toBe('See attached');
+            if (added) await paste('another.log');
+            post.mock.calls[0][2].onSuccess({});
+            await nextTick();
+            expect(input().element.value).toBe(added ? 'See attached' : '');
+            expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe(added ? 'See attached' : null);
+        },
+    );
+
     it('never sends while the agent is committing an input method candidate', async () => {
         mountComposer();
         await input().setValue('こんにちは');
