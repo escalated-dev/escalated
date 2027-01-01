@@ -424,13 +424,15 @@ describe('AgentShell toasts', () => {
     const toasts = () =>
         wrapper.findAll('[data-testid="esc-toast"]').map((el) => [el.attributes('data-tone'), el.text()]);
 
-    it('shows the flash message the backend sends', () => {
+    it('shows the flash message the backend sends', async () => {
         mountLayout('/support/agent/tickets', { flash: { success: 'Reply added.' } });
+        await nextTick();
         expect(toasts()).toEqual([['success', 'Reply added.']]);
     });
 
-    it('shows a flash error as an error that stays', () => {
+    it('shows a flash error as an error that stays', async () => {
         mountLayout('/support/agent/tickets', { flash: { error: 'You cannot do that.' } });
+        await nextTick();
         expect(toasts()).toEqual([['error', 'You cannot do that.']]);
     });
 
