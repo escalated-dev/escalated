@@ -65,33 +65,30 @@ const chatKey = computed(() => props.draftKey || (props.sessionId ?? props.sendE
 // What was left unsent in each chat, until this composer is unmounted.
 const drafts = new Map();
 
-watch(
-    chatKey,
-    (key, previous) => {
-        if (previous !== '') {
-            drafts.set(previous, {
-                body: body.value,
-                files: files.value,
-                isNote: isNote.value,
-                sendFailed: sendFailed.value,
-                unsent: unsent.value,
-            });
-        }
-        sessionVersion++;
-        window.clearTimeout(typingTimer);
-        lastTypingSent = 0;
-        submitting.value = false;
-        closeMentions();
-        const draft = drafts.get(key);
-        drafts.delete(key);
-        body.value = draft?.body ?? '';
-        files.value = draft?.files ?? [];
-        isNote.value = draft?.isNote ?? false;
-        sendFailed.value = draft?.sendFailed ?? false;
-        unsent.value = draft?.unsent ?? [];
-        restoreUnsent();
-    },
-);
+watch(chatKey, (key, previous) => {
+    if (previous !== '') {
+        drafts.set(previous, {
+            body: body.value,
+            files: files.value,
+            isNote: isNote.value,
+            sendFailed: sendFailed.value,
+            unsent: unsent.value,
+        });
+    }
+    sessionVersion++;
+    window.clearTimeout(typingTimer);
+    lastTypingSent = 0;
+    submitting.value = false;
+    closeMentions();
+    const draft = drafts.get(key);
+    drafts.delete(key);
+    body.value = draft?.body ?? '';
+    files.value = draft?.files ?? [];
+    isNote.value = draft?.isNote ?? false;
+    sendFailed.value = draft?.sendFailed ?? false;
+    unsent.value = draft?.unsent ?? [];
+    restoreUnsent();
+});
 
 onBeforeUnmount(() => {
     sessionVersion++;
@@ -100,6 +97,7 @@ onBeforeUnmount(() => {
 });
 
 function onInput() {
+    restoreUnsent();
     if (isNote.value || props.disabled) return;
     emit('typing');
     if (!props.typingEndpoint) return;
@@ -154,6 +152,7 @@ function triggerFileInput() {
 
 function removeFile(index) {
     files.value.splice(index, 1);
+    restoreUnsent();
 }
 
 function uploadBody(payload) {

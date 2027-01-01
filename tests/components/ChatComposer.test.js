@@ -258,6 +258,37 @@ describe('ChatComposer', () => {
         wrapper.unmount();
     });
 
+    it.each(['text', 'file'])('puts a refused message back when the %s in the box is removed', async (kind) => {
+        let refuse;
+        const wrapper = mountComposer({
+            onSend: (_, waitUntil) => void waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
+        });
+        const click = vi.spyOn(window.HTMLInputElement.prototype, 'click').mockImplementation(function () {
+            Object.defineProperty(this, 'files', { value: [new window.File(['abc'], 'test.txt')] });
+            this.dispatchEvent(new window.Event('change'));
+        });
+        try {
+            const input = wrapper.get('textarea');
+            const attach = () => wrapper.get('button[aria-label="Attach file"]').trigger('click');
+            await attach();
+            await input.setValue('First');
+            await input.trigger('keydown', { key: 'Enter' });
+            if (kind === 'text') await input.setValue('Second');
+            else await attach();
+            refuse(new Error('refused'));
+            await flushPromises();
+            expect(input.element.value).toBe(kind === 'text' ? 'Second' : '');
+
+            if (kind === 'text') await input.setValue('');
+            else await wrapper.get('button[aria-label="Remove attachment"]').trigger('click');
+            expect(input.element.value).toBe('First');
+            expect(wrapper.findAll('button[aria-label="Remove attachment"]')).toHaveLength(1);
+        } finally {
+            click.mockRestore();
+            wrapper.unmount();
+        }
+    });
+
     it('uses multipart for files and JSON for text-only messages', async () => {
         const request = vi.fn().mockResolvedValue({ ok: true });
         vi.stubGlobal('fetch', request);

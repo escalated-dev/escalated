@@ -15,6 +15,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Live chat: text left unsent is kept with its own chat while the agent switches between chats.
 - Live chat: unsent and refused text also stays with its own ticket when a chat has no session id.
 - Live chat: a refused reply is not put in the box while an internal note is being started or an input method is open.
+- Live chat: a refused message also comes back when the agent empties the box.
 
 ## [0.12.16] - 2026-12-30
 
