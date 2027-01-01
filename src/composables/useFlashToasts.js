@@ -4,6 +4,19 @@ import { toast } from './useAgentToasts';
 
 const SHOWN = Symbol('shown');
 
+// Going back or forward restores a page with the message it once brought. That
+// lasts until the page is there (`navigate`) or a new visit starts.
+let listening = false;
+let restoring = false;
+function watchHistory() {
+    if (listening) return;
+    listening = true;
+    window.addEventListener('popstate', () => (restoring = true));
+    for (const event of ['start', 'navigate']) {
+        document.addEventListener(`inertia:${event}`, () => (restoring = false));
+    }
+}
+
 /**
  * Raises a toast for the `success`, `message` or `error` the backend flashed.
  * AgentToasts shows the toasts.
@@ -29,11 +42,15 @@ export function useFlashToasts(enabled = () => true) {
             flash[SHOWN] = texts;
             Object.assign(fresh, flash);
         }
+        if (restoring) return;
         const { success, message, error } = fresh;
         if (success || message) toast(success || message, 'success');
         if (error) toast(error, 'error');
     }
 
-    onMounted(show);
+    onMounted(() => {
+        watchHistory();
+        show();
+    });
     watch(() => [page.props, page.flash], show);
 }
