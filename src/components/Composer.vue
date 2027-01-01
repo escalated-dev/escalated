@@ -157,23 +157,27 @@ function clearDraft(mode = currentMode.value) {
 const body = ref(loadDraft());
 draftSaved.value = !!body.value;
 
+function changeTicket(previousTicket) {
+    if (draftTimer) saveDraft(storageKey(currentMode.value, previousTicket));
+    modeDrafts.clear();
+    closeMentions();
+    aiUndo.value = null;
+    aiError.value = '';
+    sendError.value = '';
+    body.value = loadDraft();
+    draftSaved.value = !!body.value;
+    files.value = [];
+}
+
+// One watcher, so the new ticket is restored before the mode changes whatever
+// order the host binds the props in.
 watch(
-    () => props.draftKey,
-    (_, previousTicket) => {
-        if (draftTimer) saveDraft(storageKey(currentMode.value, previousTicket));
-        modeDrafts.clear();
-        closeMentions();
-        aiUndo.value = null;
-        aiError.value = '';
-        sendError.value = '';
-        body.value = loadDraft();
-        draftSaved.value = !!body.value;
-        files.value = [];
+    [() => props.draftKey, () => props.mode, canReply],
+    ([ticket, mode, allowed], [oldTicket, oldMode, oldAllowed]) => {
+        if (ticket !== oldTicket) changeTicket(oldTicket);
+        if (mode !== oldMode || allowed !== oldAllowed) setMode(allowed ? mode : 'note', false);
     },
 );
-
-// Restore the new ticket before changing mode when the host updates both.
-watch([() => props.mode, canReply], ([mode, allowed]) => setMode(allowed ? mode : 'note', false));
 
 onBeforeUnmount(() => {
     if (draftTimer) saveDraft();

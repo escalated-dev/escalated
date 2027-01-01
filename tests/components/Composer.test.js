@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { createBlock, nextTick, openBlock } from 'vue';
 import Composer from '../../src/components/Composer.vue';
 import { clearToasts, useAgentToasts } from '../../src/composables/useAgentToasts';
 
@@ -90,6 +90,27 @@ describe('Composer', () => {
         expect(input().element.value).toBe('');
         expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('Old reply');
         expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBeNull();
+    });
+
+    it('saves the outgoing draft to its own ticket when a host template binds the mode first', async () => {
+        window.localStorage.setItem('escalated-draft:ESC-2:note', 'Saved note');
+        // What a template with `:mode` before `:draft-key` compiles to (8: only the listed props change, in order).
+        const Host = {
+            props: ['mode', 'ticket'],
+            render() {
+                const props = { mode: this.mode, 'reply-action': '/reply', 'note-action': '/note' };
+                return (
+                    openBlock(),
+                    createBlock(Composer, { ...props, 'draft-key': this.ticket }, null, 8, ['mode', 'draft-key'])
+                );
+            },
+        };
+        wrapper = mount(Host, { props: { mode: 'note', ticket: 'ESC-1' } });
+        await input().setValue('Unsaved note');
+        await wrapper.setProps({ mode: 'reply', ticket: 'ESC-2' });
+        expect(input().element.value).toBe('');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:note')).toBe('Unsaved note');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:note')).toBe('Saved note');
     });
 
     it('never sends while the agent is committing an input method candidate', async () => {
