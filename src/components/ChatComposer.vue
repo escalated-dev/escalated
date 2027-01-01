@@ -3,6 +3,7 @@ import { ref, computed, inject, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from '../composables/useI18n';
 import MentionDropdown from './MentionDropdown.vue';
 import { useMentions } from '../composables/useMentions';
+import { toast } from '../composables/useAgentToasts';
 import { requestHeaders } from '../utils/http';
 
 const props = defineProps({
@@ -193,7 +194,11 @@ async function submit() {
             await delivery;
         }
     } catch {
-        if (version !== sessionVersion) return;
+        if (version !== sessionVersion) {
+            // The agent has moved on, so the alert here would not be about this chat.
+            toast(t('chat.send_failed'), 'error');
+            return;
+        }
         unsent.value = [...unsent.value, payload];
     }
 

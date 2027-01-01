@@ -4,6 +4,7 @@ import TicketShow from '../../src/pages/Agent/TicketShow.vue';
 import ChatActionBar from '../../src/components/ChatActionBar.vue';
 import ChatComposer from '../../src/components/ChatComposer.vue';
 import ChatThread from '../../src/components/ChatThread.vue';
+import { clearToasts, useAgentToasts } from '../../src/composables/useAgentToasts';
 
 /**
  * The agent ticket view runs a live chat through the backend's chat routes
@@ -97,6 +98,7 @@ beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     pageProps.escalated = { prefix: 'support' };
     chatCallbacks.current = null;
+    clearToasts();
     fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ reply_id: 900 }) }));
     vi.stubGlobal('fetch', fetchMock);
 });
@@ -189,6 +191,29 @@ describe('Agent/TicketShow chat messages', () => {
         expect(wrapper.getComponent(ChatThread).props('messages')).toHaveLength(1);
         expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('chat.message/42'))).toHaveLength(2);
         wrapper.unmount();
+    });
+
+    it.each(['another chat', 'another page'])('reports a refused chat line after moving to %s', async (target) => {
+        const wrapper = mountPage(vi.fn(allRoutes));
+        const input = wrapper.getComponent(ChatComposer).get('textarea');
+        let refuse;
+        fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
+        await input.setValue('On its way');
+        await input.trigger('keydown', { key: 'Enter' });
+        if (target === 'another chat') {
+            await wrapper.setProps({ ticket: { ...ticket, id: 12, reference: 'ESC-00012', chat_session_id: 43 } });
+        } else {
+            wrapper.unmount();
+        }
+        refuse({ ok: false, status: 422 });
+        await flushPromises();
+        expect(useAgentToasts().toasts.value).toMatchObject([
+            { message: 'Message not sent. Try again.', tone: 'error' },
+        ]);
+        if (target === 'another chat') {
+            expect(wrapper.getComponent(ChatComposer).find('[role="alert"]').exists()).toBe(false);
+            wrapper.unmount();
+        }
     });
 
     it('shows a chat.message broadcast in the shape the backend sends', async () => {

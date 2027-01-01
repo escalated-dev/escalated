@@ -11,6 +11,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 ### Fixed
 
 - Live chat: the box is cleared as soon as a message is sent, so text typed meanwhile is not added to it. A refused message comes back once the box is free.
+- Live chat: a message that could not be sent is reported after the agent has opened another chat or page.
 
 ## [0.12.16] - 2026-12-30
 
