@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createApp, h } from 'vue';
-import { createInertiaApp, http, router } from '@inertiajs/vue3';
+import { createInertiaApp, http, router, usePage as usedPage } from '@inertiajs/vue3';
 import { clearToasts, useAgentToasts } from '../../src/composables/useAgentToasts';
 import { useFlashToasts } from '../../src/composables/useFlashToasts';
 
@@ -20,7 +20,14 @@ function page(props) {
 beforeEach(async () => {
     count = 0;
     http.setClient({
-        request: async ({ headers }) => {
+        request: async ({ headers, url }) => {
+            if (String(url).endsWith('/next')) {
+                return {
+                    status: 200,
+                    data: JSON.stringify({ ...page(), url: '/next' }),
+                    headers: { 'x-inertia': 'true' },
+                };
+            }
             const only = Object.entries(headers).find(([name]) => /partial-data/i.test(name))?.[1];
             await pause(only ? 10 : 50);
             const props = !only || only.includes('flash') ? { flash: { success: 'Saved.' } } : {};
@@ -75,4 +82,25 @@ it('does not repeat a kept message when an overlapping visit is cancelled', asyn
     unsubscribe();
     await pause(10);
     expect(texts()).toHaveLength(0);
+});
+
+it('does not show a message again when the browser goes back to its page', async () => {
+    const { state } = window.history;
+    await new Promise((onFinish) => router.visit('/next', { onFinish }));
+    window.dispatchEvent(new window.PopStateEvent('popstate', { state }));
+    await pause(30);
+    expect(usedPage().url).toBe('/');
+    expect(usedPage().props.flash.success).toBe('Saved.');
+    expect(texts()).toHaveLength(0);
+
+    await save();
+    await pause(10);
+    expect(texts()).toHaveLength(1);
+});
+
+it('shows a new message after the browser only moved to an anchor', async () => {
+    window.dispatchEvent(new window.PopStateEvent('popstate', { state: null }));
+    await save();
+    await pause(10);
+    expect(texts()).toHaveLength(1);
 });
