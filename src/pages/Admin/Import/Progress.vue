@@ -11,23 +11,24 @@ const props = defineProps({
 const jobData = ref({ ...props.job });
 const polling = ref(null);
 let left = false;
+let version = 0;
 
 const isActive = computed(() => ['importing', 'authenticating', 'mapping'].includes(jobData.value.status));
 const isFinished = computed(() => ['completed', 'failed'].includes(jobData.value.status));
 
 async function pollStatus() {
+    const asked = version;
     try {
         const response = await fetch(route('escalated.admin.import.status', jobData.value.id), {
             credentials: 'same-origin',
             headers: requestHeaders(),
         });
         const data = await response.json();
+        // The job was paused, resumed or cancelled since: this answer is old.
+        if (asked !== version) return;
         Object.assign(jobData.value, data);
 
-        if (isFinished.value && polling.value) {
-            clearInterval(polling.value);
-            polling.value = null;
-        }
+        if (isFinished.value) stopPolling();
     } catch {
         // Silently retry on next interval
     }
@@ -37,6 +38,11 @@ function startPolling() {
     if (!polling.value && !left) polling.value = setInterval(pollStatus, 3000);
 }
 
+function stopPolling() {
+    clearInterval(polling.value);
+    polling.value = null;
+}
+
 function followActive() {
     if (isActive.value) startPolling();
 }
@@ -44,17 +50,18 @@ function followActive() {
 onMounted(followActive);
 
 // Pausing, resuming and cancelling come back to this same page with the new job.
-watch(
-    () => props.job,
-    (job) => {
-        jobData.value = { ...job };
-        followActive();
-    },
-);
+// Inertia keeps an equal job as it is, so the actions call this as well.
+function takeJob() {
+    version++;
+    stopPolling();
+    jobData.value = { ...props.job };
+    followActive();
+}
+watch(() => props.job, takeJob);
 
 onUnmounted(() => {
     left = true;
-    if (polling.value) clearInterval(polling.value);
+    stopPolling();
 });
 
 const progressEntries = computed(() => {
@@ -71,7 +78,7 @@ const recentErrors = computed(() => {
 });
 
 function pause() {
-    router.post(route('escalated.admin.import.pause', jobData.value.id));
+    router.post(route('escalated.admin.import.pause', jobData.value.id), {}, { onSuccess: takeJob });
 }
 
 function resume() {
@@ -89,7 +96,7 @@ function resume() {
 
 function cancel() {
     if (confirm('Are you sure you want to cancel this import?')) {
-        router.post(route('escalated.admin.import.cancel', jobData.value.id));
+        router.post(route('escalated.admin.import.cancel', jobData.value.id), {}, { onSuccess: takeJob });
     }
 }
 </script>

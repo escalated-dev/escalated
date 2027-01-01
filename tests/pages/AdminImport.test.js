@@ -77,6 +77,49 @@ describe('import pages', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
+    it('stops following an import that was paused, whatever a slow answer says', async () => {
+        vi.useFakeTimers();
+        const visit = vi.spyOn(router, 'post').mockImplementation(() => {});
+        // Inertia hands over the same object again when the job looks as it did before.
+        const paused = { id: 'job-1', status: 'paused', platform: 'acme' };
+        render(Progress, { job: paused });
+        let answer;
+        const fetch = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+        vi.stubGlobal('fetch', fetch);
+        const reply = (status) => answer({ json: async () => ({ status }) });
+        const press = (label) =>
+            wrapper
+                .findAll('button')
+                .find((button) => button.text() === label)
+                .trigger('click');
+
+        await press('Resume');
+        visit.mock.calls[0][2].onSuccess();
+        await vi.advanceTimersByTimeAsync(3000);
+        reply('importing');
+        await flushPromises();
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(fetch).toHaveBeenCalledTimes(2);
+
+        await press('Pause');
+        visit.mock.calls[1][2].onSuccess();
+        reply('importing');
+        await flushPromises();
+        expect(wrapper.get('h2').text()).toContain('paused');
+        await vi.advanceTimersByTimeAsync(9000);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops following an import whose new props say it was paused', async () => {
+        vi.useFakeTimers();
+        render(Progress, { job: { id: 'job-1', status: 'importing', platform: 'acme' } });
+        const fetch = vi.fn().mockResolvedValue({ json: async () => ({ status: 'importing' }) });
+        vi.stubGlobal('fetch', fetch);
+        await wrapper.setProps({ job: { id: 'job-1', status: 'paused', platform: 'acme' } });
+        await vi.advanceTimersByTimeAsync(9000);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('lets a start that failed be tried again', async () => {
         const visit = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(Review, { platform: 'acme' });
