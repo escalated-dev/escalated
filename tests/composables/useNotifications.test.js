@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 import { resetNotifications, syncNotificationCount, useNotifications } from '../../src/composables/useNotifications';
 
 const feed = useNotifications();
@@ -109,6 +110,86 @@ describe('notification feed', () => {
         fetch.mockResolvedValueOnce(result({ unread_count: 4 }));
         await feed.markRead(feed.items.value[2]);
         expect(feed.unreadCount.value).toBe(4);
+    });
+
+    it('asks for the count again when a page brings an old one during overlapping reads', async () => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 1 }, { id: 2 }], unread_count: 2 }));
+        await feed.load();
+        const finishes = [pending()];
+        const reads = [feed.markRead(feed.items.value[0])];
+        finishes.push(pending());
+        reads.push(feed.markRead(feed.items.value[1]));
+        count(2);
+        expect(feed.unreadCount.value).toBe(0);
+        fetch.mockResolvedValueOnce(result({ unread_count: 0 }));
+        finishes.forEach((finish, left) => finish(result({ unread_count: 1 - left })));
+        await Promise.all(reads);
+        await flushPromises();
+        expect(feed.unreadCount.value).toBe(0);
+        expect(feed.items.value.every((item) => item.read_at)).toBe(true);
+    });
+
+    it('clears older unread pages that load while everything is marked read', async () => {
+        fetch.mockResolvedValueOnce(
+            result({ data: [{ id: 3 }], meta: { current_page: 1, last_page: 2 }, unread_count: 2 }),
+        );
+        await feed.setUnreadOnly(true);
+        const finishPage = pending();
+        const older = feed.loadMore();
+        const finishAll = pending();
+        const all = feed.markAllRead();
+        finishPage(result({ data: [{ id: 1 }], meta: { current_page: 2, last_page: 2 }, unread_count: 2 }));
+        await older;
+        expect(feed.unreadCount.value).toBe(0);
+        fetch.mockResolvedValueOnce(result({ data: [], unread_count: 0 }));
+        finishAll(result({ unread_count: 0 }));
+        await all;
+        await flushPromises();
+        expect(feed.items.value).toEqual([]);
+        expect(feed.unreadCount.value).toBe(0);
+    });
+
+    it('ignores an older mark-all that finishes after a newer one', async () => {
+        const finish = pending();
+        const first = feed.markAllRead();
+        feed.receive({ id: 'new' });
+        fetch.mockResolvedValueOnce(result({ unread_count: 0 }));
+        await feed.markAllRead();
+        finish(result({ unread_count: 0 }));
+        await first;
+        await flushPromises();
+        expect(feed.unreadCount.value).toBe(0);
+    });
+
+    it('treats a page requested before mark-all finished as read', async () => {
+        count(2);
+        const finishPage = pending();
+        const page = feed.load();
+        fetch.mockResolvedValueOnce(result({ unread_count: 0 }));
+        await feed.markAllRead();
+        fetch.mockResolvedValueOnce(result({ data: [], unread_count: 0 }));
+        finishPage(result({ data: [{ id: 1 }, { id: 2 }], unread_count: 2 }));
+        await page;
+        await flushPromises();
+        expect(feed.items.value.every((item) => item.read_at)).toBe(true);
+        expect(feed.unreadCount.value).toBe(0);
+    });
+
+    it('does not count a broadcast twice when it is read after the feed reloads', async () => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 'a' }, { id: 'b' }], unread_count: 2 }));
+        await feed.load();
+        const finish = pending();
+        const all = feed.markAllRead();
+        feed.receive({ id: 'new' });
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 'new' }, { id: 'a' }, { id: 'b' }], unread_count: 3 }));
+        await feed.load();
+        fetch.mockResolvedValueOnce(result({ unread_count: 2 }));
+        await feed.markRead(feed.items.value[0]);
+        finish({ ok: false, status: 503 });
+        await all;
+        await flushPromises();
+        expect(feed.items.value.filter((item) => !item.read_at).map((item) => item.id)).toEqual(['a', 'b']);
+        expect(feed.unreadCount.value).toBe(2);
     });
 
     it('does not lose a live alert when an earlier single read completes', async () => {
