@@ -73,7 +73,7 @@ async function load(next = 1, { quiet = false } = {}) {
     // An older page does not stand in for the first page it interrupts.
     missed = fetching && next > 1;
     fetching = true;
-    if (next === 1) clearTimeout(timer);
+    if (next === 1) stopTimer();
     if (!quiet) {
         loading.value = true;
         failed.value = false;
@@ -90,6 +90,7 @@ async function load(next = 1, { quiet = false } = {}) {
         page.value = data?.meta?.current_page ?? next;
         lastPage.value = data?.meta?.last_page ?? next;
         setCount(data?.unread_count);
+        failed.value = false;
     } catch {
         if (mine === request && !quiet) failed.value = true;
     } finally {
@@ -101,8 +102,13 @@ async function load(next = 1, { quiet = false } = {}) {
     }
 }
 
-function refresh() {
+function stopTimer() {
+    clearTimeout(timer);
     timer = null;
+}
+
+function refresh() {
+    stopTimer();
     // The last open read asks again when it is answered.
     if (pending.value.length) return;
     if (fetching) missed = true;
@@ -111,7 +117,7 @@ function refresh() {
 
 /** Refresh once nothing has changed for a moment. */
 function refreshSoon() {
-    clearTimeout(timer);
+    stopTimer();
     timer = setTimeout(refresh, QUIET_MS);
 }
 
@@ -132,7 +138,9 @@ async function post(url, ids, all = false) {
     if (ok) {
         // Stands in until the fresh answer, or when that one fails.
         for (const row of rows.value) if (ids.includes(row.id)) row.read_at ||= new Date().toISOString();
-        setCount(data?.unread_count);
+        if (unreadOnly.value) rows.value = rows.value.filter((row) => !row.read_at);
+        // While other reads are open, this count may or may not include them.
+        setCount(pending.value.length && !all ? count.value - 1 : data?.unread_count);
     }
     refresh();
     return ok;
@@ -174,7 +182,7 @@ function setUnreadOnly(value) {
 
 export function resetNotifications() {
     request++;
-    clearTimeout(timer);
+    stopTimer();
     fetching = false;
     missed = false;
     counted = false;

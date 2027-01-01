@@ -148,6 +148,66 @@ describe('notification feed', () => {
         expect(feed.unreadCount.value).toBe(0);
     });
 
+    it('takes confirmed reads out of the unread view when the fresh feed cannot be had', async () => {
+        add(1, 2);
+        feed.setUnreadOnly(true);
+        await calls[0].reply();
+        feed.markAllRead();
+        calls[0].run();
+        add(3);
+        feed.receive({ id: 3, read_at: null });
+        await calls[0].reply();
+        await calls[0].fail();
+        expect(ids(feed.items.value)).toEqual([3]);
+    });
+
+    it('does not subtract a read twice when the backend has already counted it', async () => {
+        add(1, 2, 3);
+        await open();
+        feed.markRead(feed.items.value[0]);
+        feed.markRead(feed.items.value[1]);
+        calls.forEach((call) => call.run());
+        await calls[1].reply();
+        expect(feed.unreadCount.value).toBe(1);
+        await settle();
+        expect(feed.unreadCount.value).toBe(1);
+    });
+
+    it('leaves no refresh waiting after a read, a load or a reset', async () => {
+        add(1, 2);
+        await open();
+        const waiting = () => {
+            syncNotificationCount({ unread_count: 7 });
+            syncNotificationCount({ unread_count: 2 });
+            expect(vi.getTimerCount()).toBe(1);
+        };
+        feed.markRead(feed.items.value[0]);
+        waiting();
+        await calls[0].reply();
+        expect(vi.getTimerCount()).toBe(0);
+        await calls[0].reply();
+        waiting();
+        feed.load();
+        expect(vi.getTimerCount()).toBe(0);
+        await calls[0].reply();
+        // A broadcast only moves a refresh that is waiting; it does not start one.
+        feed.receive({ id: 9, read_at: null });
+        expect(vi.getTimerCount()).toBe(0);
+        waiting();
+        resetNotifications();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('clears an earlier failure once a refresh succeeds', async () => {
+        feed.load();
+        feed.markAllRead();
+        await calls[0].fail();
+        expect(feed.failed.value).toBe(true);
+        await settle();
+        expect(feed.failed.value).toBe(false);
+        expect(feed.loaded.value).toBe(true);
+    });
+
     it('shows a notification created between mark-all and its answer', async () => {
         add(1);
         await open();
