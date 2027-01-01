@@ -42,9 +42,19 @@ describe('TagPicker', () => {
         await input.trigger('keydown', { key: 'Enter' });
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     });
+    it('changes a tag once while Enter is held down', async () => {
+        const input = picker();
+        await input.setValue('ret');
+        await input.trigger('keydown', { key: 'Enter' });
+        await wrapper.setProps({ modelValue: [2] });
+        await input.trigger('keydown', { key: 'Enter', repeat: true });
+        expect(wrapper.emitted('update:modelValue')).toEqual([[[2]]]);
+    });
     it('ignores Enter during composition or when nothing matches', async () => {
         const input = picker();
+        await input.setValue('ret');
         await input.trigger('keydown', { key: 'Enter', isComposing: true });
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
         await input.setValue('missing');
         await input.trigger('keydown', { key: 'Enter' });
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
