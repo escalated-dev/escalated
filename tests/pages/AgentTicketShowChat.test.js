@@ -220,23 +220,23 @@ describe('Agent/TicketShow chat messages', () => {
     it('keeps a refused line with its ticket when neither ticket has a chat session id', async () => {
         const wrapper = mountPage(vi.fn(allRoutes), { chat_session_id: null });
         const composer = wrapper.getComponent(ChatComposer);
-        const input = composer.get('textarea');
-        await input.setValue('For the first ticket');
+        const input = () => composer.get('textarea');
+        await input().setValue('For the first ticket');
         let refuse;
         fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
-        await input.trigger('keydown', { key: 'Enter' });
+        await input().trigger('keydown', { key: 'Enter' });
         const second = { ...ticket, id: 12, reference: 'ESC-00012', chat_session_id: null };
         await wrapper.setProps({ ticket: second });
         refuse({ ok: false, status: 422 });
         await flushPromises();
-        expect(input.element.value).toBe('');
+        expect(input().element.value).toBe('');
         expect(composer.find('[role="alert"]').exists()).toBe(false);
         // A session that starts later does not change whose text this is.
-        await input.setValue('For the second ticket');
+        await input().setValue('For the second ticket');
         await wrapper.setProps({ ticket: { ...second, chat_session_id: 43 } });
-        expect(input.element.value).toBe('For the second ticket');
+        expect(input().element.value).toBe('For the second ticket');
         await wrapper.setProps({ ticket: { ...ticket, chat_session_id: null } });
-        expect(input.element.value).toBe('For the first ticket');
+        expect(input().element.value).toBe('For the first ticket');
         wrapper.unmount();
     });
 
