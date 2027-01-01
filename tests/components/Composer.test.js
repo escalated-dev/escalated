@@ -113,13 +113,17 @@ describe('Composer', () => {
         expect(window.localStorage.getItem('escalated-draft:ESC-2:note')).toBe('Saved note');
     });
 
-    it('never carries text or files to another ticket when the host gives no draft key', async () => {
+    it.each([
+        ['both URLs', { replyAction: '/other/reply', noteAction: '/other/note' }],
+        ['the reply URL', { replyAction: '/other/reply' }],
+        ['the note URL', { noteAction: '/other/note' }],
+    ])('carries nothing to another ticket when no draft key is set and %s changed', async (_, actions) => {
         mountComposer({ draftKey: undefined });
         await input().setValue('Reply for the first ticket');
         await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'first.log')] } });
         await wrapper.setProps({ mode: 'note' });
         await input().setValue('Note for the first ticket');
-        await wrapper.setProps({ replyAction: '/other/reply', noteAction: '/other/note' });
+        await wrapper.setProps(actions);
         expect(input().element.value).toBe('');
         await wrapper.setProps({ mode: 'reply' });
         expect(input().element.value).toBe('');

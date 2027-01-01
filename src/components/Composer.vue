@@ -159,7 +159,7 @@ const body = ref(loadDraft());
 draftSaved.value = !!body.value;
 
 // Without a draft key the action URLs tell one ticket from the next.
-const ticketKey = computed(() => props.draftKey || props.noteAction || props.replyAction);
+const ticketKey = computed(() => props.draftKey || `${props.replyAction} ${props.noteAction}`);
 
 let ticketChanges = 0;
 
