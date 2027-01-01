@@ -29,6 +29,7 @@ const props = defineProps({
     is_following: { type: Boolean, default: false },
     followers_count: { type: Number, default: 0 },
     is_snoozed: { type: Boolean, default: false },
+    attachmentsEnabled: { type: Boolean, default: true },
 });
 // "#ESC-1042 Unable to export": the page heading and the browser tab.
 const pageTitle = computed(() => ticketPageTitle(props.ticket));
@@ -228,12 +229,14 @@ useKeyboardShortcuts({
                         ref="replyComposerRef"
                         :action="route('escalated.admin.tickets.reply', ticket.reference)"
                         :canned-responses="cannedResponses"
+                        :attachments-enabled="attachmentsEnabled"
                     />
                     <ReplyComposer
                         v-else
                         :action="route('escalated.admin.tickets.note', ticket.reference)"
                         placeholder="Write an internal note..."
                         submit-label="Add Note"
+                        :attachments-enabled="attachmentsEnabled"
                     />
                 </div>
                 <div>

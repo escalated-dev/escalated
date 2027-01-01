@@ -47,6 +47,28 @@ describe('Admin/Tickets/Show sidebar', () => {
     });
 });
 
+describe('Admin/Tickets/Show files', () => {
+    it.each([
+        ['offers them by default', {}, true],
+        ['leaves them out when the backend takes none', { attachmentsEnabled: false }, false],
+    ])('%s', async (_, props, offered) => {
+        const { default: ReplyComposer } = await import('../../src/components/ReplyComposer.vue');
+        const wrapper = shallowMount(TicketShow, {
+            props: { ticket, departments: [], tags: [], cannedResponses: [], agents: [], ...props },
+            global: { mocks: { route: () => '/x' }, stubs: { EscalatedLayout: { template: '<div><slot /></div>' } } },
+        });
+        const composer = () => wrapper.findComponent(ReplyComposer);
+
+        expect(composer().props('attachmentsEnabled')).toBe(offered);
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Internal Note')
+            .trigger('click');
+        expect(composer().props('submitLabel')).toBe('Add Note');
+        expect(composer().props('attachmentsEnabled')).toBe(offered);
+    });
+});
+
 describe('ticketPageTitle', () => {
     it('joins the reference and subject without doubling a leading #', () => {
         expect(ticketPageTitle({ reference: 'ESC-1', subject: 'Hi' })).toBe('#ESC-1 Hi');
