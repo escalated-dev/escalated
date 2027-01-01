@@ -87,6 +87,30 @@ describe('notification feed', () => {
         expect(feed.unreadCount.value).toBe(0);
     });
 
+    it.each([
+        [1, 0],
+        [0, 1],
+    ])('counts two quick reads once each when the answers cross (%s, %s)', async (first, second) => {
+        fetch.mockResolvedValueOnce(result({ data: [{ id: 1 }, { id: 2 }, { id: 3 }], unread_count: 3 }));
+        await feed.load();
+        const finish = [pending(), null];
+        const a = feed.markRead(feed.items.value[0]);
+        finish[1] = pending();
+        const b = feed.markRead(feed.items.value[1]);
+        // The server handled the second request before the first.
+        const answers = [result({ unread_count: 1 }), result({ unread_count: 2 })];
+        finish[first](answers[first]);
+        await [a, b][first];
+        finish[second](answers[second]);
+        await [a, b][second];
+        expect(feed.unreadCount.value).toBe(1);
+
+        // A later read on its own follows the server again.
+        fetch.mockResolvedValueOnce(result({ unread_count: 4 }));
+        await feed.markRead(feed.items.value[2]);
+        expect(feed.unreadCount.value).toBe(4);
+    });
+
     it('does not lose a live alert when an earlier single read completes', async () => {
         count(1);
         const finish = pending();

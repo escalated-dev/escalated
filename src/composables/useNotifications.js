@@ -25,6 +25,8 @@ const recentIds = new Set();
 let countRevision = 0;
 let lastBulkSuccess = 0;
 const pendingBulkReads = new Set();
+// Reads that overlap can be handled and answered in any order, so neither count is the latest.
+let pendingReads = 0;
 
 function setCount(value) {
     if (typeof value === 'number' && value >= 0) unreadCount.value = value;
@@ -99,14 +101,18 @@ async function markRead(item) {
     const readAt = new Date().toISOString();
     item.read_at = readAt;
     setCount(Math.max(0, unreadCount.value - 1));
+    const alone = !pendingReads++;
     try {
         const data = await requestJson(url, { method: 'POST', body: {} });
         if (mine !== generation) return false;
+        pendingReads--;
         // During a bulk read the server may still include the old unread items.
-        if (revision === countRevision && !pendingBulkReads.size) setCount(data?.unread_count);
+        if (alone && revision === countRevision && !pendingBulkReads.size) setCount(data?.unread_count);
         if (unreadOnly.value) items.value = items.value.filter((i) => i.id !== item.id);
     } catch {
-        if (mine === generation) rollbackRead(revision, [item], 1);
+        if (mine !== generation) return;
+        pendingReads--;
+        rollbackRead(revision, [item], 1);
     }
 }
 
@@ -167,6 +173,7 @@ export function resetNotifications() {
     generation++;
     recentIds.clear();
     pendingBulkReads.clear();
+    pendingReads = 0;
     countRevision = 0;
     lastBulkSuccess = 0;
     unreadCount.value = 0;
