@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createBlock, nextTick, openBlock } from 'vue';
 import Composer from '../../src/components/Composer.vue';
+import { resetComposerDrafts } from '../../src/components/ComposerBox.vue';
 import { clearToasts, useAgentToasts } from '../../src/composables/useAgentToasts';
 
 const post = vi.fn();
@@ -42,6 +43,7 @@ function mountComposer(props = {}) {
 }
 
 beforeEach(() => {
+    resetComposerDrafts();
     clearToasts();
     post.mockReset();
     window.localStorage.clear();
@@ -163,8 +165,10 @@ describe('Composer', () => {
             if (added) await paste('another.log');
             post.mock.calls[0][2].onSuccess({});
             await nextTick();
-            expect(input().element.value).toBe(added ? 'See attached' : '');
-            expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe(added ? 'See attached' : null);
+            expect(input().element.value).toBe('');
+            expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBeNull();
+            const list = wrapper.find('[data-testid="esc-composer-files"]');
+            expect(list.exists() ? list.text() : '').toEqual(added ? expect.stringContaining('another.log') : '');
         },
     );
 
@@ -198,6 +202,70 @@ describe('Composer', () => {
         await nextTick();
         expect(useAgentToasts().toasts.value).toMatchObject([{ message: 'The reply is too long.', tone: 'error' }]);
         expect(wrapper.find('[data-testid="esc-composer-error"]').exists()).toBe(false);
+    });
+
+    it.each([false, true])('clears a sent reply with files from the other tab (left the ticket=%s)', async (left) => {
+        const paste = (name) => input().trigger('paste', { clipboardData: { files: [new window.File(['x'], name)] } });
+        mountComposer();
+        await input().setValue('See attached');
+        await paste('trace.log');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        if (left) {
+            await wrapper.setProps({ draftKey: 'ESC-2' });
+            await wrapper.setProps({ draftKey: 'ESC-1' });
+        }
+        await paste('another.log');
+        await wrapper.setProps({ mode: 'note' });
+        post.mock.calls[0][2].onSuccess({});
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+        const list = wrapper.get('[data-testid="esc-composer-files"]').text();
+        expect(list).toContain('another.log');
+        expect(list).not.toContain('trace.log');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBeNull();
+    });
+
+    it.each([true, false])('takes the sent files out of a follow-up only when the send worked (ok=%s)', async (ok) => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await input().setValue('One more thing');
+        if (ok) post.mock.calls[0][2].onSuccess({});
+        else post.mock.calls[0][2].onError({});
+        await nextTick();
+        expect(input().element.value).toBe('One more thing');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(!ok);
+    });
+
+    it('keeps late input, files and a send in progress with the ticket they belong to', async () => {
+        mountComposer({ mode: 'note' });
+        const first = input();
+        await first.setValue('Internal');
+        await first.trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        await first.trigger('compositionstart');
+        first.element.value = 'Internal note';
+        await wrapper.setProps({ draftKey: 'ESC-2', mode: 'reply' });
+        await first.trigger('compositionend');
+        expect(input().element.value).toBe('');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+
+        await input().setValue('Public');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await wrapper.setProps({ draftKey: 'ESC-1', mode: 'note' });
+        expect(wrapper.get('[data-testid="esc-composer-files"]').text()).toContain('trace.log');
+        expect(wrapper.get('[data-testid="esc-composer-send"]').element.disabled).toBe(false);
+
+        // The same after the page was left and opened again.
+        wrapper.unmount();
+        mountComposer({ draftKey: 'ESC-2' });
+        expect(input().element.value).toBe('Public');
+        expect(wrapper.get('[data-testid="esc-composer-send"]').element.disabled).toBe(true);
+        post.mock.calls[0][2].onSuccess({});
+        post.mock.calls[0][2].onFinish();
+        await nextTick();
+        expect(input().element.value).toBe('');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBeNull();
     });
 
     it('resolves the original ticket without clearing another ticket when a send finishes late', async () => {

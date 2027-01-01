@@ -15,6 +15,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Ticket composer: text and files never move to another ticket when the host sets no draft key.
 - Ticket composer: switching between reply and note no longer puts back a draft that was changed or sent in another tab.
 - Ticket composer: a sent reply with files is cleared even when the agent left the ticket and came back while it was sending.
+- Ticket composer: files that were sent are taken out of a follow-up written while they were sending.
+- Ticket composer: attached files stay with an unsent draft when the agent opens another ticket and comes back. They are not kept after a page reload.
 
 ## [0.12.16] - 2026-12-30
 
