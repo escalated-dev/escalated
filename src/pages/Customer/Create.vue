@@ -26,7 +26,6 @@ const form = useForm({
 const attachmentErrors = computed(() =>
     Object.keys(form.errors).filter((name) => name === 'attachments' || name.startsWith('attachments.')),
 );
-const attachmentError = computed(() => form.errors[attachmentErrors.value[0]] ?? '');
 watch(
     () => form.attachments,
     () => attachmentErrors.value.length && form.clearErrors(...attachmentErrors.value),
@@ -101,7 +100,9 @@ function submit() {
             <div v-if="attachmentsEnabled">
                 <span class="block text-sm font-medium text-gray-700 mb-1">Attachments</span>
                 <FileDropzone v-model="form.attachments" />
-                <div v-if="attachmentError" role="alert" class="mt-1 text-sm text-red-600">{{ attachmentError }}</div>
+                <div v-for="name in attachmentErrors" :key="name" role="alert" class="mt-1 text-sm text-red-600">
+                    {{ form.errors[name] }}
+                </div>
             </div>
             <div class="flex justify-end">
                 <button
