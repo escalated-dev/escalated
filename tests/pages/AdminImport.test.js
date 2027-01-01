@@ -40,6 +40,25 @@ describe('import pages', () => {
         });
     }
 
+    it('follows an import that was resumed before its worker started', async () => {
+        vi.useFakeTimers();
+        const visit = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(Progress, { job: { id: 'job-1', status: 'paused', platform: 'acme' } });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({ status: 'importing' }) }));
+
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text() === 'Resume')
+            .trigger('click');
+        await wrapper.setProps({ job: { id: 'job-1', status: 'paused', platform: 'acme' } });
+        visit.mock.calls[0][2].onSuccess();
+        expect(wrapper.get('h2').text()).toContain('paused');
+
+        await vi.advanceTimersByTimeAsync(3000);
+        await flushPromises();
+        expect(wrapper.get('h2').text()).toContain('importing');
+    });
+
     it('lets a start that failed be tried again', async () => {
         const visit = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(Review, { platform: 'acme' });
