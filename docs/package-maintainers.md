@@ -8,6 +8,11 @@ form requests an email code before posting a ticket; a separate form verifies
 email to find existing tickets by tracking/ticket reference and renew private
 links. `Guest/Show` displays `ticket.guest_access_expires_at` when supplied.
 
+`Customer/Create`, `Customer/Show` and `Guest/Create` accept an optional
+`attachmentsEnabled` prop, `true` by default. Send `false` when your backend does
+not store files from these forms: the file field is not shown and the request
+carries no `attachments`.
+
 The built-in widget enables the same flow only when `/config` returns
 `guest_verification_required: true`. The backend must provide POST `/verification`
 with email and purpose (`ticket`, `chat`, `lookup`), returning `verification_id`;

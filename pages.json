@@ -877,6 +877,7 @@
         },
         "Escalated/Customer/Create": {
             "props": [
+                "attachmentsEnabled",
                 "departments",
                 "priorities"
             ],
@@ -907,6 +908,7 @@
         },
         "Escalated/Customer/Show": {
             "props": [
+                "attachmentsEnabled",
                 "ticket"
             ],
             "required": []
@@ -921,6 +923,7 @@
         },
         "Escalated/Guest/Create": {
             "props": [
+                "attachmentsEnabled",
                 "departments",
                 "lookup_url",
                 "priorities",

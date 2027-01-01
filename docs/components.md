@@ -37,7 +37,7 @@ All the Vue 3 + Inertia.js components that power the Escalated UI. These are ide
 
 **Customer Portal** — Self-service ticket management
 - `pages/Customer/Index.vue` — Ticket list with status filters and search
-- `pages/Customer/Create.vue` — New ticket form with file attachments
+- `pages/Customer/Create.vue` — New ticket form with file attachments (`attachmentsEnabled: false` leaves them out)
 - `pages/Customer/Show.vue` — Ticket detail with reply thread
 
 **Agent Dashboard** — Ticket queue and workflows
