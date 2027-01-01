@@ -132,6 +132,19 @@ describe('Composer', () => {
         expect(wrapper.emitted('sent')).toBeUndefined();
     });
 
+    it.each(['text', 'mode', 'ticket'])('reports a refused send after a change of %s', async (change) => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        if (change === 'text') await input().setValue('Original reply, and more');
+        if (change === 'mode') await wrapper.setProps({ mode: 'note' });
+        if (change === 'ticket') await wrapper.setProps({ draftKey: 'ESC-2' });
+        post.mock.calls[0][2].onError({ body: ['The reply is too long.'] });
+        await nextTick();
+        expect(useAgentToasts().toasts.value).toMatchObject([{ message: 'The reply is too long.', tone: 'error' }]);
+        expect(wrapper.find('[data-testid="esc-composer-error"]').exists()).toBe(false);
+    });
+
     it('resolves the original ticket without clearing another ticket when a send finishes late', async () => {
         mountComposer();
         await input().setValue('Original reply');

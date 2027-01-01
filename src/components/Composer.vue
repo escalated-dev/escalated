@@ -472,6 +472,7 @@ function submit(thenStatus = null) {
         onSuccess: (result) => {
             const flash = readFlash(result);
             if (flash.error) {
+                // The shell also shows a flashed error, so nothing is lost once the agent has moved on.
                 if (!stillEditing()) return;
                 sendError.value = typeof flash.error === 'string' ? flash.error : t('agent_panel.composer.send_failed');
                 return;
@@ -505,9 +506,11 @@ function submit(thenStatus = null) {
             }
         },
         onError: (errors) => {
-            if (!stillEditing()) return;
             const first = Object.values(errors || {}).flat()[0];
-            sendError.value = typeof first === 'string' && first ? first : t('agent_panel.composer.send_failed');
+            const message = typeof first === 'string' && first ? first : t('agent_panel.composer.send_failed');
+            // The box may hold other text by now, so the message goes beside it.
+            if (stillEditing()) sendError.value = message;
+            else toast(message, 'error');
         },
         onFinish: () => {
             submitting.value = false;
