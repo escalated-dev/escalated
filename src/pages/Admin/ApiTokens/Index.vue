@@ -58,6 +58,7 @@ function createToken() {
         onSuccess: (page) => {
             const token = readFlash(page).plain_text_token;
             copiedToken.value = typeof token === 'string' ? token : null;
+            copyFailed.value = false;
             form.reset();
             showCreate.value = false;
         },

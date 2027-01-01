@@ -55,5 +55,9 @@ describe.each([
         await button('Copy').trigger('click');
         await flushPromises();
         expect(wrapper.get('[role="alert"]').text()).toContain('Could not copy');
+
+        wrapper.vm.createToken();
+        await flushPromises();
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 });
