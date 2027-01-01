@@ -213,6 +213,51 @@ describe('ChatComposer', () => {
         wrapper.unmount();
     });
 
+    it.each(['mode', 'composition'])('does not put a refused reply into a note in progress (%s)', async (state) => {
+        let refuse;
+        const wrapper = mountComposer({
+            allowNotes: true,
+            onSend: (_, waitUntil) => void waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
+        });
+        const input = wrapper.get('textarea');
+        await input.setValue('Public reply');
+        await input.trigger('keydown', { key: 'Enter' });
+        if (state === 'mode') await wrapper.get('[aria-label="Internal note"]').trigger('click');
+        else await input.trigger('compositionstart');
+        refuse(new Error('refused'));
+        await flushPromises();
+        expect(input.element.value).toBe('');
+        expect(wrapper.get('[role="alert"]').text()).toContain('Public reply');
+
+        if (state === 'mode') {
+            expect(input.attributes('placeholder')).toBe('Write an internal note...');
+            await wrapper.findAll('button')[0].trigger('click');
+        } else {
+            // Nothing was committed, so the box is free again.
+            await input.trigger('compositionend');
+        }
+        expect(input.element.value).toBe('Public reply');
+        wrapper.unmount();
+    });
+
+    it('keeps text committed by an input method ahead of a refused reply', async () => {
+        let refuse;
+        const wrapper = mountComposer({
+            onSend: (_, waitUntil) => void waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
+        });
+        const input = wrapper.get('textarea');
+        await input.setValue('First');
+        await input.trigger('keydown', { key: 'Enter' });
+        await input.trigger('compositionstart');
+        input.element.value = 'こんにちは';
+        refuse(new Error('refused'));
+        await flushPromises();
+        await input.trigger('compositionend');
+        expect(input.element.value).toBe('こんにちは');
+        expect(wrapper.get('[role="alert"]').text()).toContain('First');
+        wrapper.unmount();
+    });
+
     it('uses multipart for files and JSON for text-only messages', async () => {
         const request = vi.fn().mockResolvedValue({ ok: true });
         vi.stubGlobal('fetch', request);

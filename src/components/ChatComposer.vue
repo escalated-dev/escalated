@@ -165,10 +165,20 @@ function uploadBody(payload) {
     return form;
 }
 
+// Text still in an input method is not in `body` yet.
+let composing = false;
+
+function onCompositionEnd() {
+    composing = false;
+    restoreUnsent();
+}
+
 /** Put the oldest refused message back in the box, unless the agent is writing there. */
 function restoreUnsent() {
-    if (!unsent.value.length || body.value.trim() || files.value.length) return;
+    if (!unsent.value.length || composing || body.value.trim() || files.value.length) return;
     const [payload, ...rest] = unsent.value;
+    // A note about to be written must not turn into a public reply.
+    if (isNote.value && !payload.is_internal_note) return;
     unsent.value = rest;
     body.value = payload.body;
     files.value = payload.attachments;
@@ -259,7 +269,10 @@ async function submit() {
                           ? 'text-neutral-500 hover:text-neutral-300'
                           : 'text-gray-400 hover:text-gray-600',
                 ]"
-                @click="isNote = false"
+                @click="
+                    isNote = false;
+                    restoreUnsent();
+                "
             >
                 {{ t('reply.reply') }}
             </button>
@@ -357,6 +370,8 @@ async function submit() {
                         onMentionInput();
                     "
                     @keydown="handleKeydown"
+                    @compositionstart="composing = true"
+                    @compositionend="onCompositionEnd"
                 ></textarea>
                 <MentionDropdown
                     ref="mentionDropdownRef"
