@@ -7,9 +7,10 @@ import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import { usePluginExtensions } from '../../composables/usePluginExtensions';
 
-defineProps({
+const props = defineProps({
     departments: Array,
     priorities: Array,
+    attachmentsEnabled: { type: Boolean, default: true },
 });
 
 const form = useForm({
@@ -18,7 +19,7 @@ const form = useForm({
     priority: 'medium',
     department_id: '',
     ticket_type: 'question',
-    attachments: [],
+    ...(props.attachmentsEnabled && { attachments: [] }),
 });
 
 // Refusals come for the list (`attachments`) or for one file (`attachments.0`).
@@ -97,7 +98,7 @@ function submit() {
                     <TicketTypeSelector id="ticket-type" v-model="form.ticket_type" class="mt-1 w-full" />
                 </div>
             </div>
-            <div>
+            <div v-if="attachmentsEnabled">
                 <span class="block text-sm font-medium text-gray-700 mb-1">Attachments</span>
                 <FileDropzone v-model="form.attachments" />
                 <div v-if="attachmentError" role="alert" class="mt-1 text-sm text-red-600">{{ attachmentError }}</div>

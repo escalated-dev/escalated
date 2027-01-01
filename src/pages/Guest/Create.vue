@@ -12,6 +12,7 @@ const props = defineProps({
     priorities: Array,
     verification_url: { type: String, default: null },
     lookup_url: { type: String, default: null },
+    attachmentsEnabled: { type: Boolean, default: true },
 });
 
 const form = useForm({
@@ -21,7 +22,7 @@ const form = useForm({
     description: '',
     priority: 'medium',
     department_id: '',
-    attachments: [],
+    ...(props.attachmentsEnabled && { attachments: [] }),
     verification_id: '',
     verification_code: '',
 });
@@ -198,7 +199,7 @@ async function findTickets() {
                     </div>
                 </div>
 
-                <div>
+                <div v-if="attachmentsEnabled">
                     <span class="block text-sm font-medium text-gray-700 mb-1">Attachments</span>
                     <FileDropzone v-model="form.attachments" />
                     <div v-if="attachmentError" role="alert" class="mt-1 text-sm text-red-600">
