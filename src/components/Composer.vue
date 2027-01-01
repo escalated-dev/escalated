@@ -59,20 +59,21 @@ const canReply = computed(() => !props.notesOnly && !!props.replyAction);
 const currentMode = ref(canReply.value ? props.mode : 'note');
 const isNote = computed(() => currentMode.value === 'note');
 
-// Keep unsaved text available even for hosts that do not provide a storage key.
+// What the other mode held: its files, and its text only when that is not in
+// storage (no draft key, or storage blocked), where another tab may change it.
 const modeDrafts = new Map();
 
 function setMode(mode, notify = true) {
     if (mode === currentMode.value || (mode === 'reply' && !canReply.value)) return;
-    saveDraft();
-    modeDrafts.set(currentMode.value, { body: body.value, files: files.value });
+    if (draftTimer) saveDraft();
+    modeDrafts.set(currentMode.value, { body: draftSaved.value ? '' : body.value, files: files.value });
     closeMentions();
     aiUndo.value = null;
     aiError.value = '';
     sendError.value = '';
     currentMode.value = mode;
     const draft = modeDrafts.get(mode);
-    body.value = draft?.body ?? loadDraft();
+    body.value = draft?.body || loadDraft();
     files.value = draft?.files ?? [];
     draftSaved.value = !!body.value && body.value === loadDraft();
     if (notify) emit('update:mode', mode);
@@ -493,9 +494,9 @@ function submit(thenStatus = null) {
             } else if (!sameTicket() || mode !== currentMode.value) {
                 // The agent has moved on. Clear only an unchanged copy of the old draft.
                 const cached = sameTicket() ? modeDrafts.get(mode) : null;
-                if (!cached || (cached.body === payload.body && sameFiles(cached.files))) {
+                const key = storageKey(mode, draftKey);
+                if (!cached || ((cached.body || loadDraft(mode)) === payload.body && sameFiles(cached.files))) {
                     if (cached) modeDrafts.delete(mode);
-                    const key = storageKey(mode, draftKey);
                     try {
                         if (key && storage()?.getItem(key) === payload.body) storage()?.removeItem(key);
                     } catch {

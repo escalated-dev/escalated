@@ -127,6 +127,23 @@ describe('Composer', () => {
         expect(window.localStorage.length).toBe(0);
     });
 
+    it('follows a draft that another tab changed or sent meanwhile', async () => {
+        const key = 'escalated-draft:ESC-1:reply';
+        mountComposer();
+        await input().setValue('Old reply');
+        await wrapper.setProps({ mode: 'note' });
+        window.localStorage.setItem(key, 'Newer reply');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('Newer reply');
+
+        // Leaving without an edit writes nothing back.
+        window.localStorage.removeItem(key);
+        await wrapper.setProps({ mode: 'note' });
+        expect(window.localStorage.getItem(key)).toBeNull();
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+    });
+
     it('never sends while the agent is committing an input method candidate', async () => {
         mountComposer();
         await input().setValue('こんにちは');
