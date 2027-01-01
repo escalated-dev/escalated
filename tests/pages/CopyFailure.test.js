@@ -78,3 +78,44 @@ it('takes back "Copied!" when the next copy fails', async () => {
     expect(wrapper.get('[role="alert"]').text()).toContain('Could not copy');
     expect(button('Copied!')).toBeUndefined();
 });
+
+describe('a second click while the first copy is pending', () => {
+    const pending = () => {
+        const answers = [];
+        const writeText = vi.fn(() => new Promise((resolve, reject) => answers.push({ resolve, reject })));
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        return { answers, writeText };
+    };
+
+    it('is ignored for the ticket link', async () => {
+        render(GuestShow, {
+            ticket: { status: 'open', reference: 'ESC-1', subject: 'Hello', replies: [] },
+            token: 't',
+        });
+        const { answers, writeText } = pending();
+        await button('Copy Link').trigger('click');
+        await button('Copy Link').trigger('click');
+        expect(writeText).toHaveBeenCalledTimes(1);
+
+        answers[0].resolve();
+        await flushPromises();
+        await button('Copied!').trigger('click');
+        expect(writeText).toHaveBeenCalledTimes(2);
+    });
+
+    it('is ignored for the API token', async () => {
+        render(ApiTokens, { tokens: [], users: [], api_enabled: true });
+        form.post = (url, options) => options.onSuccess({ props: { flash: { plain_text_token: 'secret-token' } } });
+        wrapper.vm.createToken();
+        await flushPromises();
+        const { answers, writeText } = pending();
+        await button('Copy').trigger('click');
+        await button('Copy').trigger('click');
+        expect(writeText).toHaveBeenCalledTimes(1);
+
+        answers[0].reject(new Error('denied'));
+        await flushPromises();
+        await button('Copy').trigger('click');
+        expect(writeText).toHaveBeenCalledTimes(2);
+    });
+});

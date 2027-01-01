@@ -16,6 +16,7 @@ const replyForm = useForm({ body: '', attachments: [] });
 const showCopied = ref(false);
 const copyFailed = ref(false);
 let copiedTimer;
+let copying = false;
 
 function submitReply() {
     replyForm.post(route('escalated.guest.tickets.reply', props.token), {
@@ -24,6 +25,8 @@ function submitReply() {
 }
 
 async function copyLink() {
+    if (copying) return;
+    copying = true;
     copyFailed.value = false;
     showCopied.value = false;
     clearTimeout(copiedTimer);
@@ -34,6 +37,8 @@ async function copyLink() {
     } catch {
         // No clipboard (it needs HTTPS), or the browser refused.
         copyFailed.value = true;
+    } finally {
+        copying = false;
     }
 }
 </script>
