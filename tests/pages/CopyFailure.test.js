@@ -61,3 +61,20 @@ describe.each([
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 });
+
+it('takes back "Copied!" when the next copy fails', async () => {
+    render(GuestShow, {
+        ticket: { status: 'open', reference: 'ESC-1', subject: 'Hello', replies: [] },
+        token: 't',
+    });
+    const writeText = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('denied'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    await button('Copy Link').trigger('click');
+    await flushPromises();
+    await button('Copied!').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('Could not copy');
+    expect(button('Copied!')).toBeUndefined();
+});
