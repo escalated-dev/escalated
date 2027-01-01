@@ -196,9 +196,10 @@ describe('Agent/TicketShow chat messages', () => {
     it.each(['another chat', 'another page'])('reports a refused chat line after moving to %s', async (target) => {
         const wrapper = mountPage(vi.fn(allRoutes));
         const input = wrapper.getComponent(ChatComposer).get('textarea');
+        // Typing posts too, so the answer held back is set up after it.
+        await input.setValue('On its way');
         let refuse;
         fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
-        await input.setValue('On its way');
         await input.trigger('keydown', { key: 'Enter' });
         if (target === 'another chat') {
             await wrapper.setProps({ ticket: { ...ticket, id: 12, reference: 'ESC-00012', chat_session_id: 43 } });
