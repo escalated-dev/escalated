@@ -85,7 +85,8 @@ it('does not repeat a kept message when an overlapping visit is cancelled', asyn
 });
 
 it('does not show a message again when the browser goes back to its page', async () => {
-    const { state } = window.history;
+    // Browsers keep a copy of the state, without symbols.
+    const state = JSON.parse(JSON.stringify(window.history.state));
     await new Promise((onFinish) => router.visit('/next', { onFinish }));
     window.dispatchEvent(new window.PopStateEvent('popstate', { state }));
     await pause(30);
