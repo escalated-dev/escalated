@@ -69,13 +69,18 @@ for (const [name, page] of [
 
         it('shows why a file was refused', async () => {
             vi.spyOn(router, 'post').mockImplementation((url, data, options) => {
-                options.onError({ 'attachments.0': 'The file is too large.' });
+                options.onError({ 'attachments.0': 'The file is too large.', subject: 'Too long.' });
             });
             await choose(png);
             await wrapper.get('form').trigger('submit');
             await flushPromises();
             await nextTick();
-            expect(wrapper.get('[role="alert"]').text()).toBe('The file is too large.');
+            const alerts = () => wrapper.findAll('[role="alert"]').map((alert) => alert.text());
+            expect(alerts()).toEqual(['Too long.', 'The file is too large.']);
+
+            await wrapper.get('button[aria-label="Remove screen.png"]').trigger('click');
+            await nextTick();
+            expect(alerts()).toEqual(['Too long.']);
         });
     });
 }
