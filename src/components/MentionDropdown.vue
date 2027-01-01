@@ -41,7 +41,11 @@ function scrollActiveIntoView() {
 function onKeydown(e) {
     if (!props.visible) return false;
 
-    if (!props.suggestions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) return false;
+    if (!props.suggestions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        // The key moves the caret away from the mention.
+        emit('close');
+        return false;
+    }
 
     if (e.key === 'ArrowDown') {
         e.preventDefault();
