@@ -1,10 +1,11 @@
 <script setup>
-import { ref, computed, inject } from 'vue';
+import { ref, computed } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { trimTrailingSlashes } from '../../../embed/protocol';
 import EscalatedLayout from '../../../components/EscalatedLayout.vue';
 import { readFlash } from '../../../utils/flash';
 import { useI18n } from '../../../composables/useI18n';
+import { usePanelDark } from '../../../composables/usePanelDark';
 
 defineProps({
     tokens: Array,
@@ -22,10 +23,7 @@ function kindLabel(kind) {
     return kind;
 }
 
-const dark = inject(
-    'esc-dark',
-    computed(() => true),
-);
+const dark = usePanelDark();
 const page = usePage();
 const prefix = computed(() => {
     const p = page.props.escalated?.prefix || 'support';

@@ -7,6 +7,9 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 ### Fixed
 
 - Plugin components on a page and plugin widgets on the agent dashboard show in a built app when the plugin registers them (`app.use(plugin)`). They were looked for only in a folder that a build does not include.
+- The agent dashboard is drawn for a dark panel when the panel is dark. Its headings were dark on black and its cards and badges were light.
+- The API tokens, browser extension and AI assistant pages are drawn for a light panel when the panel is light. They were always drawn dark.
+- An embedded admin panel keeps the theme its host page set after going to another page.
 
 ## [0.12.18] - 2027-01-01
 

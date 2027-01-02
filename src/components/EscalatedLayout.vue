@@ -9,6 +9,7 @@ import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch } fro
 import { usePage, Link, router } from '@inertiajs/vue3';
 import { usePluginExtensions } from '../composables/usePluginExtensions';
 import PluginBadge from './PluginBadge.vue';
+import { setFrameThemeMode, usePanelTheme } from '../composables/usePanelDark';
 import { usePermissions } from '../composables/usePermissions';
 import { useI18n } from '../composables/useI18n';
 import { watchScrollAffordance } from '../utils/scrollAffordance';
@@ -40,9 +41,7 @@ const serverEmbed = computed(() => {
     return embed && embed.enabled === true ? embed : null;
 });
 const embedMode = computed(() => (serverEmbed.value?.mode === 'iframe' ? 'iframe' : 'layout'));
-// A theme the framing page asked for (iframe mode only).
-const frameThemeMode = ref(null);
-const panelMode = computed(() => frameThemeMode.value || panelConfig.mode);
+const { panelMode, isDark } = usePanelTheme();
 
 const isAgent = computed(() => page.props.escalated?.is_agent);
 const isAdmin = computed(() => page.props.escalated?.is_admin);
@@ -54,8 +53,6 @@ const prefix = computed(() => {
 const currentUrl = computed(() => page.url);
 const isAdminSection = computed(() => !!serverEmbed.value || currentUrl.value?.includes('/admin'));
 const isAgentSection = computed(() => currentUrl.value?.includes('/agent'));
-const isPanel = computed(() => isAdminSection.value || isAgentSection.value);
-const isDark = computed(() => isPanel.value && panelMode.value !== 'light');
 
 // Admin pages render chrome-free (no sidebar or top bar) when the backend
 // embeds them or the host put `admin` in `layoutScope`.
@@ -336,7 +333,7 @@ function connectFrame() {
         subscribeNavigate: (callback) => router.on('navigate', () => setTimeout(callback, 0)),
         visit: (url) => router.visit(url),
         onTheme: ({ mode, tokens }) => {
-            frameThemeMode.value = mode;
+            setFrameThemeMode(mode);
             applyPanelTheme({ ...tokens, mode });
         },
     });

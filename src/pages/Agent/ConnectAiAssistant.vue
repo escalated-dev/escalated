@@ -1,7 +1,8 @@
 <script setup>
-import { computed, inject, ref } from 'vue';
+import { computed, ref } from 'vue';
 import EscalatedLayout from '../../components/EscalatedLayout.vue';
 import { useI18n } from '../../composables/useI18n';
+import { usePanelDark } from '../../composables/usePanelDark';
 import { requestHeaders } from '../../utils/http';
 import { relativeTime, shortDate } from '../../utils/relativeTime';
 
@@ -19,10 +20,7 @@ const props = defineProps({
 });
 
 const { t, locale } = useI18n();
-const dark = inject(
-    'esc-dark',
-    computed(() => true),
-);
+const dark = usePanelDark();
 
 const TOKEN_PLACEHOLDER = 'YOUR_TOKEN';
 
