@@ -221,134 +221,22 @@ describe('Agent/TicketShow chat messages', () => {
 
     it.each([
         ['this agent', () => ({ id: pageProps.auth.user.id, name: 'Ada' }), false],
-        ['this agent, by a separate id', () => 'Ada', false, { author_id: 1 }],
         ['a colleague', () => ({ id: 99, name: 'Bo' }), true],
         ['someone the event does not identify', () => 'Ada', true],
-    ])(
-        'takes a line from the channel as delivered only from its sender (%s)',
-        async (_, author, offered, more = {}) => {
-            const wrapper = mountPage(vi.fn(allRoutes));
-            const input = wrapper.getComponent(ChatComposer).get('textarea');
-            await input.setValue('Delivered');
-            let refuse;
-            fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
-            await input.trigger('keydown', { key: 'Enter' });
-            chatCallbacks.current.onMessage({
-                reply_id: 900,
-                body: 'Delivered',
-                author: author(),
-                is_agent: true,
-                ...more,
-            });
-            refuse({ ok: false, status: 504 });
-            await flushPromises();
-            expect(input.element.value).toBe(offered ? 'Delivered' : '');
-            expect(wrapper.find('[role="alert"]').exists()).toBe(offered);
-            expect(wrapper.getComponent(ChatThread).props('messages')).toMatchObject([{ id: 900, body: 'Delivered' }]);
-            wrapper.unmount();
-        },
-    );
-
-    it('matches a line from the channel by its reply id before its text', async () => {
+    ])('takes a line from the channel as delivered only from its sender (%s)', async (_, author, offered) => {
         const wrapper = mountPage(vi.fn(allRoutes));
         const input = wrapper.getComponent(ChatComposer).get('textarea');
-        const settle = [];
-        const author = { id: pageProps.auth.user.id, name: 'Ada' };
-        const start = Date.now();
-        for (const later of [5000, 10000]) {
-            // Each line gets an id of its own from the clock.
-            vi.spyOn(Date, 'now').mockReturnValue(start + later);
-            await input.setValue('Hello?');
-            fetchMock.mockImplementationOnce(() => new Promise((resolve) => settle.push(resolve)));
-            await input.trigger('keydown', { key: 'Enter' });
-        }
-        settle[1]({ ok: true, json: async () => ({ reply_id: 900 }) });
+        await input.setValue('Delivered');
+        let refuse;
+        fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
+        await input.trigger('keydown', { key: 'Enter' });
+        chatCallbacks.current.onMessage({ reply_id: 900, body: 'Delivered', author: author(), is_agent: true });
+        refuse({ ok: false, status: 504 });
         await flushPromises();
-        chatCallbacks.current.onMessage({ reply_id: 900, body: 'Hello?', author, is_agent: true });
-        settle[0]({ ok: false, status: 504 });
-        await flushPromises();
-        expect(wrapper.getComponent(ChatThread).props('messages')).toMatchObject([{ id: 900 }]);
-        expect(input.element.value).toBe('Hello?');
+        expect(input.element.value).toBe(offered ? 'Delivered' : '');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(offered);
+        expect(wrapper.getComponent(ChatThread).props('messages')).toMatchObject([{ id: 900, body: 'Delivered' }]);
         wrapper.unmount();
-    });
-
-    it('offers the refused one of two equal lines when the channel answers before either request', async () => {
-        const wrapper = mountPage(vi.fn(allRoutes));
-        const input = wrapper.getComponent(ChatComposer).get('textarea');
-        const settle = [];
-        const start = Date.now();
-        for (const later of [5000, 10000]) {
-            vi.spyOn(Date, 'now').mockReturnValue(start + later);
-            await input.setValue('Hello?');
-            fetchMock.mockImplementationOnce(() => new Promise((resolve) => settle.push(resolve)));
-            await input.trigger('keydown', { key: 'Enter' });
-        }
-        chatCallbacks.current.onMessage({
-            reply_id: 900,
-            body: 'Hello?',
-            author: 'Ada',
-            author_id: pageProps.auth.user.id,
-            is_agent: true,
-        });
-        settle[1]({ ok: true, json: async () => ({ reply_id: 900 }) });
-        await flushPromises();
-        settle[0]({ ok: false, status: 504 });
-        await flushPromises();
-        const messages = wrapper.getComponent(ChatThread).props('messages');
-        expect(messages).toHaveLength(1);
-        expect(messages[0].id).toBe(900);
-        expect(input.element.value).toBe('Hello?');
-        wrapper.unmount();
-    });
-
-    it('shows both of two equal lines when the channel brought only the second', async () => {
-        const wrapper = mountPage(vi.fn(allRoutes));
-        const input = wrapper.getComponent(ChatComposer).get('textarea');
-        const settle = [];
-        const start = Date.now();
-        for (const later of [5000, 10000]) {
-            vi.spyOn(Date, 'now').mockReturnValue(start + later);
-            await input.setValue('Hello?');
-            fetchMock.mockImplementationOnce(() => new Promise((resolve) => settle.push(resolve)));
-            await input.trigger('keydown', { key: 'Enter' });
-        }
-        const author = { id: pageProps.auth.user.id, name: 'Ada' };
-        chatCallbacks.current.onMessage({ reply_id: 901, body: 'Hello?', author, is_agent: true });
-        settle[0]({ ok: true, json: async () => ({ reply_id: 900 }) });
-        await flushPromises();
-        settle[1]({ ok: true, json: async () => ({ reply_id: 901 }) });
-        await flushPromises();
-        const ids = wrapper
-            .getComponent(ChatThread)
-            .props('messages')
-            .map((m) => m.id);
-        expect(ids).toEqual([900, 901]);
-        wrapper.unmount();
-    });
-
-    it('shows a line once when the host does not say who the agent is', async () => {
-        const { user } = pageProps.auth;
-        pageProps.auth.user = null;
-        try {
-            const wrapper = mountPage(vi.fn(allRoutes));
-            const input = wrapper.getComponent(ChatComposer).get('textarea');
-            await input.setValue('On its way');
-            fetchMock.mockImplementationOnce(async () => ({ ok: true, json: async () => ({ reply_id: 901 }) }));
-            await input.trigger('keydown', { key: 'Enter' });
-            await flushPromises();
-            chatCallbacks.current.onMessage({
-                reply_id: 901,
-                body: 'On its way',
-                author: 'Ada',
-                author_id: 7,
-                is_agent: true,
-            });
-            await flushPromises();
-            expect(wrapper.getComponent(ChatThread).props('messages')).toHaveLength(1);
-            wrapper.unmount();
-        } finally {
-            pageProps.auth.user = user;
-        }
     });
 
     it('keeps no unsent text when the host does not say who the agent is', async () => {

@@ -11,7 +11,6 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 ### Fixed
 
 - Ticket composer: text in an open input method is kept when the ticket is left.
-- Live chat: a message that came back on the channel is matched by its reply id first, so the right one is offered again when sending fails.
 
 ## [0.12.17] - 2027-01-01
 
