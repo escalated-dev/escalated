@@ -286,6 +286,7 @@ async function sendChatMessage(payload) {
         author: { id: page.props.auth?.user?.id, name: page.props.auth?.user?.name },
         created_at: new Date().toISOString(),
     };
+    const ticketId = props.ticket.id;
     // Shown at once; a note stays in this view only (the thread lists no notes).
     chatMessages.value.push(local);
 
@@ -299,11 +300,14 @@ async function sendChatMessage(payload) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json().catch(() => null);
         const shown = chatMessages.value.find((m) => m.id === local.id);
-        if (shown && data?.reply_id != null) {
-            // The channel may have shown this line already, in place of one with the same text.
+        if (data?.reply_id != null) {
+            // A line with the same text may have taken this one's place, or been shown in its own.
             const known = chatMessages.value.some((m) => String(m.id) === String(data.reply_id));
-            if (known) chatMessages.value = chatMessages.value.filter((m) => m !== shown);
-            else shown.id = data.reply_id;
+            if (shown && known) chatMessages.value = chatMessages.value.filter((m) => m !== shown);
+            else if (shown) shown.id = data.reply_id;
+            else if (!known && ticketId === props.ticket.id) {
+                chatMessages.value.push({ ...local, id: data.reply_id, pending: false });
+            }
         }
     } catch (error) {
         // It came back on the channel, so it was sent whatever this request says.

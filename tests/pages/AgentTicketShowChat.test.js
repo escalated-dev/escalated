@@ -301,6 +301,31 @@ describe('Agent/TicketShow chat messages', () => {
         wrapper.unmount();
     });
 
+    it('shows both of two equal lines when the channel brought only the second', async () => {
+        const wrapper = mountPage(vi.fn(allRoutes));
+        const input = wrapper.getComponent(ChatComposer).get('textarea');
+        const settle = [];
+        const start = Date.now();
+        for (const later of [5000, 10000]) {
+            vi.spyOn(Date, 'now').mockReturnValue(start + later);
+            await input.setValue('Hello?');
+            fetchMock.mockImplementationOnce(() => new Promise((resolve) => settle.push(resolve)));
+            await input.trigger('keydown', { key: 'Enter' });
+        }
+        const author = { id: pageProps.auth.user.id, name: 'Ada' };
+        chatCallbacks.current.onMessage({ reply_id: 901, body: 'Hello?', author, is_agent: true });
+        settle[0]({ ok: true, json: async () => ({ reply_id: 900 }) });
+        await flushPromises();
+        settle[1]({ ok: true, json: async () => ({ reply_id: 901 }) });
+        await flushPromises();
+        const ids = wrapper
+            .getComponent(ChatThread)
+            .props('messages')
+            .map((m) => m.id);
+        expect(ids.sort()).toEqual([900, 901]);
+        wrapper.unmount();
+    });
+
     it('shows a line once when the host does not say who the agent is', async () => {
         const { user } = pageProps.auth;
         pageProps.auth.user = null;

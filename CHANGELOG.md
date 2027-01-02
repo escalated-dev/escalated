@@ -4,8 +4,6 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
-## [0.12.17] - 2027-01-01
-
 ### Added
 
 - The agent ticket page takes `attachmentsEnabled` too. With `false` the composer offers and sends no files. Without the prop nothing changes.
