@@ -1,10 +1,11 @@
 // Publishes one build of the package under each of its names.
 //
-//   npm run publish:names [-- --dry-run]
+//   npm run publish:names -- --dry-run
 //
 // npm cannot point one name at another, so each name is a package of its own.
 // The files are packed once and only the name differs. A name that already has
-// this version is skipped, so a failed run can be started again.
+// this version is skipped, so a failed run can be started again. Only the release
+// workflow publishes, from the release's own tag; anywhere else this is a trial.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,10 +14,8 @@ import process from 'node:process';
 
 const names = ['@escalated-dev/escalated', 'escalated'];
 const registry = 'https://registry.npmjs.org/';
-const extra = process.argv.slice(2);
-if (extra.some((option) => option !== '--dry-run')) throw new Error('The only option is --dry-run.');
-// Provenance can only be made in CI.
-if (process.env.CI) extra.push('--provenance');
+const releasing = process.env.GITHUB_EVENT_NAME === 'release';
+if (!releasing && process.argv[2] !== '--dry-run') throw new Error('Outside a release, add --dry-run.');
 
 const npm = (args, options) => execFileSync(process.execPath, [process.env.npm_execpath, ...args], options);
 
@@ -51,7 +50,7 @@ try {
                 'public',
                 '--registry',
                 registry,
-                ...extra,
+                releasing ? '--provenance' : '--dry-run',
             ],
             {
                 stdio: 'inherit',
