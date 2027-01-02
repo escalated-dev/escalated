@@ -694,7 +694,7 @@ export function plan(dir, framework) {
     const files = filesIn(dir);
     const pkg = files.has('package.json') ? json(dir, 'package.json') : {};
     if (framework === 'wordpress') return wordpressSteps({ dir });
-    const ctx = { dir, files, deps: { ...pkg.optionalDependencies, ...pkg.dependencies, ...pkg.devDependencies } };
+    const ctx = { dir, files, deps: { ...pkg.dependencies, ...pkg.devDependencies } };
     try {
         ctx.pm = manager(dir, files, pkg);
     } catch (error) {
