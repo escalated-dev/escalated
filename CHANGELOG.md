@@ -4,6 +4,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+## [0.12.17] - 2027-01-01
+
 ### Added
 
 - Backends that do not store files can send `attachmentsEnabled: false` to the customer, guest and admin ticket pages. The file field is then not shown and nothing about files is sent. Without the prop nothing changes.
