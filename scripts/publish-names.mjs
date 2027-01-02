@@ -21,7 +21,7 @@ if (process.env.CI) extra.push('--provenance');
 const npm = (args, options) => execFileSync(process.execPath, [process.env.npm_execpath, ...args], options);
 
 async function published(name, version) {
-    const response = await fetch(registry + name.replace('/', '%2F'), { cache: 'no-store' });
+    const response = await fetch(registry + encodeURIComponent(name), { cache: 'no-store' });
     if (response.status === 404) return false;
     if (!response.ok) throw new Error(`The registry answered ${response.status} for ${name}.`);
     return version in (await response.json()).versions;
