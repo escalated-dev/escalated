@@ -1,6 +1,6 @@
 // Publishes one build of the package under each of its names.
 //
-//   npm run publish:names -- [npm publish options]
+//   npm run publish:names [-- --dry-run]
 //
 // npm cannot point one name at another, so each name is a package of its own.
 // The files are packed once and only the name differs. A name that already has
@@ -9,20 +9,22 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
 
-export const names = ['@escalated-dev/escalated', 'escalated'];
+const names = ['@escalated-dev/escalated', 'escalated'];
+const registry = 'https://registry.npmjs.org/';
+const extra = process.argv.slice(2);
+if (extra.some((option) => option !== '--dry-run')) throw new Error('The only option is --dry-run.');
+// Provenance can only be made in CI.
+if (process.env.CI) extra.push('--provenance');
 
-const options = process.argv.slice(2);
-const npm = (args, how) =>
-    execFileSync(process.execPath, [process.env.npm_execpath, ...args], { encoding: 'utf8', ...how });
+const npm = (args, options) => execFileSync(process.execPath, [process.env.npm_execpath, ...args], options);
 
-function published(name, version) {
-    try {
-        return npm(['view', `${name}@${version}`, 'version', ...options], { stdio: 'pipe' }).trim() === version;
-    } catch (error) {
-        if (String(error.stderr).includes('E404')) return false;
-        throw error;
-    }
+async function published(name, version) {
+    const response = await fetch(registry + name.replace('/', '%2F'), { cache: 'no-store' });
+    if (response.status === 404) return false;
+    if (!response.ok) throw new Error(`The registry answered ${response.status} for ${name}.`);
+    return version in (await response.json()).versions;
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'escalated-publish-'));
@@ -34,13 +36,27 @@ try {
     const manifest = join(dir, 'package', 'package.json');
     const contents = JSON.parse(readFileSync(manifest, 'utf8'));
     for (const name of names) {
-        if (published(name, contents.version)) {
+        if (await published(name, contents.version)) {
             console.log(`${name}@${contents.version} is already published.`);
             continue;
         }
         writeFileSync(manifest, JSON.stringify({ ...contents, name }, null, 2) + '\n');
         // The widget is built already, and the build tools are not in the package.
-        npm(['publish', './package', '--ignore-scripts', ...options], { cwd: dir, stdio: 'inherit' });
+        npm(
+            [
+                'publish',
+                join(dir, 'package'),
+                '--ignore-scripts',
+                '--access',
+                'public',
+                '--registry',
+                registry,
+                ...extra,
+            ],
+            {
+                stdio: 'inherit',
+            },
+        );
     }
 } finally {
     rmSync(dir, { recursive: true, force: true });
