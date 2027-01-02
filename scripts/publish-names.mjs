@@ -14,8 +14,8 @@ import process from 'node:process';
 
 const names = ['@escalated-dev/escalated', 'escalated'];
 const registry = 'https://registry.npmjs.org/';
-const releasing = process.env.GITHUB_EVENT_NAME === 'release';
-if (!releasing && process.argv[2] !== '--dry-run') throw new Error('Outside a release, add --dry-run.');
+const trial = process.argv.includes('--dry-run');
+if (!trial && process.env.GITHUB_EVENT_NAME !== 'release') throw new Error('Outside a release, add --dry-run.');
 
 const npm = (args, options) => execFileSync(process.execPath, [process.env.npm_execpath, ...args], options);
 
@@ -34,6 +34,9 @@ try {
 
     const manifest = join(dir, 'package', 'package.json');
     const contents = JSON.parse(readFileSync(manifest, 'utf8'));
+    if (!trial && process.env.GITHUB_REF_NAME !== `v${contents.version}`) {
+        throw new Error(`The release is ${process.env.GITHUB_REF_NAME}, but the package is ${contents.version}.`);
+    }
     for (const name of names) {
         if (await published(name, contents.version)) {
             console.log(`${name}@${contents.version} is already published.`);
@@ -50,7 +53,7 @@ try {
                 'public',
                 '--registry',
                 registry,
-                releasing ? '--provenance' : '--dry-run',
+                trial ? '--dry-run' : '--provenance',
             ],
             {
                 stdio: 'inherit',
