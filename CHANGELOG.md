@@ -10,15 +10,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ### Fixed
 
-- Ticket composer: a draft stays with its own ticket when the ticket and the reply or note mode change together.
-- Ticket composer: a refused reply or note is reported even when the text, mode or ticket changed while it was sending.
-- Ticket composer: text and files never move to another ticket when the host sets no draft key.
-- Ticket composer: switching between reply and note no longer puts back a draft that was changed or sent in another tab.
-- Ticket composer: a sent reply with files is cleared even when the agent left the ticket and came back while it was sending.
-- Ticket composer: files that were sent are taken out of a follow-up written while they were sending.
-- Ticket composer: attached files stay with an unsent draft when the agent opens another ticket and comes back. They are not kept after a page reload.
-- Ticket composer: saved drafts belong to one account and agent, also in a shared browser. Drafts saved by earlier versions are not shown.
-- Ticket composer: a note in progress stays a note when the agent is allowed to reply meanwhile, also while an input method is open.
+- Ticket tags: Enter in the tag filter picks the first match only after something was typed.
+- Ticket tags: Enter on a tag in the list switches that tag instead of opening a ticket.
 
 ## [0.12.16] - 2026-12-30
 

@@ -46,6 +46,7 @@ function isSelected(tagId) {
             v-model="search"
             type="text"
             placeholder="Filter tags..."
+            aria-label="Filter tags"
             :class="[
                 'mb-2 w-full rounded-md border px-2 py-1 text-xs focus:outline-none',
                 dark
@@ -57,6 +58,8 @@ function isSelected(tagId) {
             <button
                 v-for="tag in filteredTags"
                 :key="tag.id"
+                type="button"
+                :aria-pressed="isSelected(tag.id)"
                 :class="[
                     'rounded-full px-2 py-0.5 text-xs font-medium transition-colors',
                     dark
