@@ -33,7 +33,7 @@ jobs:
           registry-url: https://registry.npmjs.org/
       # OIDC trusted publishing needs npm >= 11.5.1; node 22 ships npm 10.9.
       # Auth is via GitHub's OIDC token (id-token: write) + a Trusted Publisher
-      # configured for this package on npmjs.com — no NPM_TOKEN required.
+      # configured for each of the two packages on npmjs.com — no NPM_TOKEN required.
       - run: npm install -g npm@latest
       - run: npm ci
-      - run: npm publish --provenance --access public
+      - run: npm run publish:names

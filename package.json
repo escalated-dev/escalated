@@ -67,6 +67,7 @@
         "pages:manifest": "node scripts/generate-page-manifest.js",
         "pages:check": "node scripts/generate-page-manifest.js --check",
         "build:widget": "vite build -c vite.widget.config.js",
+        "publish:names": "node scripts/publish-names.mjs",
         "prepack": "vite build -c vite.widget.config.js --logLevel error"
     },
     "lint-staged": {

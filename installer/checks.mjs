@@ -168,7 +168,10 @@ test('passes caret version ranges to native commands unchanged', async (t) => {
     t.after(() => (process.env[path] = saved));
     const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.29.1'];
     assert.ok(await apply([{ argv, label: argv.join(' ') }], dir, () => true));
-    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.29.1');
+    assert.equal(
+        readFileSync(join(dir, 'args.txt'), 'utf8').trim(),
+        'require escalated-dev/escalated-laravel:^1.9.29.1',
+    );
 });
 
 test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {
@@ -390,6 +393,23 @@ test('respects an existing backend dependency and UI', (t) => {
     });
     assert.doesNotMatch(cli(dir).stdout, /git clone|npm install/);
 });
+
+for (const files of [{}, { 'config/escalated.php': '<?php return [];' }]) {
+    test(
+        'respects the UI under its short name in Laravel' + (files['config/escalated.php'] ? ', configured' : ''),
+        (t) => {
+            const dir = project(t, {
+                artisan: '',
+                'composer.json': '{"require":{"laravel/framework":"^12"}}',
+                'package.json': '{"dependencies":{"escalated":""}}',
+                ...files,
+            });
+            const { stdout } = cli(dir);
+            assert.match(stdout, /existing escalated is/);
+            assert.doesNotMatch(stdout, /npm install/);
+        },
+    );
+}
 
 for (const [framework, file, manifest, version, recovery] of [
     [
