@@ -340,6 +340,29 @@ describe('Composer', () => {
         expect(input().element.value).toBe('');
     });
 
+    it('keeps text from an open input method when the box closes', async () => {
+        mountComposer();
+        await input().trigger('compositionstart');
+        input().element.value = 'こんにちは';
+        wrapper.unmount();
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('こんにちは');
+        keptDrafts.clear();
+        mountComposer();
+        expect(input().element.value).toBe('こんにちは');
+    });
+
+    it('switches mode when an input method finishes with a change event', async () => {
+        mountComposer({ mode: 'note' });
+        await input().trigger('compositionstart');
+        input().element.value = 'Internal';
+        await wrapper.setProps({ mode: 'reply' });
+        await input().trigger('change');
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe('reply');
+        expect(input().element.value).toBe('');
+        await wrapper.get('[data-testid="esc-composer-note-tab"]').trigger('click');
+        expect(input().element.value).toBe('Internal');
+    });
+
     it('keeps a note in progress a note when replies become allowed', async () => {
         mountComposer({ notesOnly: true });
         await input().setValue('Internal');

@@ -97,7 +97,7 @@ const saved = field('saved');
 const draftSaved = computed(() => !!saved.value && saved.value === body.value);
 
 // Text still in an input method is not in `body` yet, and belongs to the mode
-// it was started in.
+// it was started in. Some input methods finish with a change event only.
 let composing = false;
 let afterComposing = null;
 
@@ -219,7 +219,8 @@ watch([() => props.mode, canReply], ([mode, allowed], [oldMode]) => {
 let mounted = true;
 onBeforeUnmount(() => {
     mounted = false;
-    if (draftTimer) saveDraft();
+    if (composing) body.value = textareaRef.value.value;
+    if (draftTimer || composing) saveDraft();
     keep();
     window.clearTimeout(typingTimer);
 });
@@ -763,6 +764,7 @@ const toolButton =
                 @paste="onPaste"
                 @compositionstart="composing = true"
                 @compositionend="onCompositionEnd"
+                @change="onCompositionEnd"
             ></textarea>
             <MentionDropdown
                 ref="mentionDropdownRef"

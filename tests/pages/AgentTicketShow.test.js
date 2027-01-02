@@ -146,6 +146,13 @@ describe('Agent/TicketShow without the new props', () => {
         expect(wrapper.find('[data-testid="esc-composer"] input[type="file"]').exists()).toBe(offered);
     });
 
+    it('keeps drafts of an agent whose id is 0', async () => {
+        mountPage({}, {}, { id: 0, name: 'Root' });
+        await wrapper.get('[data-testid="esc-composer-input"]').setValue('Mine');
+        wrapper.unmount();
+        expect(window.localStorage.getItem('escalated-draft::0:ESC-1042:reply')).toBe('Mine');
+    });
+
     it('keeps no draft when the host does not say who the agent is', async () => {
         const input = () => wrapper.get('[data-testid="esc-composer-input"]');
         window.localStorage.setItem('escalated-draft:ESC-1042:reply', 'From an earlier version');
