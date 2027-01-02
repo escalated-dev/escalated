@@ -1,8 +1,9 @@
 <script setup>
-import { computed, inject, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import EscalatedLayout from '../../components/EscalatedLayout.vue';
 import { useI18n } from '../../composables/useI18n';
+import { usePanelDark } from '../../composables/usePanelDark';
 
 const props = defineProps({
     client_name: { type: String, default: '' },
@@ -15,10 +16,7 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
-const dark = inject(
-    'esc-dark',
-    computed(() => true),
-);
+const dark = usePanelDark();
 
 const submitting = ref(false);
 const name = computed(() => props.client_name || t('browser_extensions.unnamed_client'));

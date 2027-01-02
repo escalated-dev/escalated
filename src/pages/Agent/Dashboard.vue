@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, inject } from 'vue';
+import { computed, defineAsyncComponent } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import EscalatedLayout from '../../components/EscalatedLayout.vue';
 import StatsCard from '../../components/StatsCard.vue';
@@ -9,6 +9,7 @@ import PluginSlot from '../../components/PluginSlot.vue';
 import PluginBadge from '../../components/PluginBadge.vue';
 import { useRegisteredComponent } from '../../composables/useRegisteredComponent';
 import { usePluginExtensions } from '../../composables/usePluginExtensions';
+import { usePanelDark } from '../../composables/usePanelDark';
 import { timeAgo, slaClass } from '../../utils/formatting';
 import { hasPluginBadge } from '../../utils/pluginBadge';
 
@@ -28,10 +29,7 @@ const hasSlaBreaching = computed(() => needsAttention.value?.sla_breaching?.leng
 const hasUnassignedUrgent = computed(() => needsAttention.value?.unassigned_urgent?.length > 0);
 const needsAttention = computed(() => props.needsAttention);
 
-const escDark = inject(
-    'esc-dark',
-    computed(() => false),
-);
+const escDark = usePanelDark();
 
 const { dashboardWidgets, getPageComponents } = usePluginExtensions();
 
