@@ -93,6 +93,8 @@ const field = (name) =>
     });
 const body = field('body');
 const files = field('files');
+// Files already in a draft wait, unseen, while the backend takes none.
+const usableFiles = computed(() => (props.attachmentsEnabled ? files.value : []));
 const saved = field('saved');
 const draftSaved = computed(() => !!saved.value && saved.value === body.value);
 
@@ -236,7 +238,7 @@ const rewriteOpen = ref(false);
 const translateOpen = ref(false);
 const focused = ref(false);
 const dragging = ref(false);
-const hasContent = computed(() => !!body.value.trim() || files.value.length > 0);
+const hasContent = computed(() => !!body.value.trim() || usableFiles.value.length > 0);
 const expanded = computed(
     () =>
         focused.value ||
@@ -295,7 +297,8 @@ function onDrop(event) {
 }
 
 function onPaste(event) {
-    if (addFiles(event.clipboardData?.files)) event.preventDefault();
+    // Without attachments the browser still pastes any text that came with the files.
+    if (addFiles(event.clipboardData?.files) && props.attachmentsEnabled) event.preventDefault();
 }
 const fileInputRef = ref(null);
 const submitting = computed(() => ticket.sending);
@@ -499,7 +502,7 @@ function submit(thenStatus = null) {
     if (!action) return;
     if (draftTimer) saveDraft();
     const payload = { body: body.value, is_internal_note: mode === 'note' };
-    const sentFiles = [...files.value];
+    const sentFiles = [...usableFiles.value];
     if (props.attachmentsEnabled) payload.attachments = sentFiles;
     const draft = ticket[mode];
     // Older than the text when that could not be saved.
@@ -835,9 +838,9 @@ const toolButton =
         </p>
 
         <!-- Attachments -->
-        <ul v-if="files.length" class="flex flex-wrap gap-1.5 px-3 pb-2" data-testid="esc-composer-files">
+        <ul v-if="usableFiles.length" class="flex flex-wrap gap-1.5 px-3 pb-2" data-testid="esc-composer-files">
             <li
-                v-for="(file, index) in files"
+                v-for="(file, index) in usableFiles"
                 :key="`${file.name}-${index}`"
                 class="flex items-center gap-1.5 rounded-[var(--esc-radius,6px)] border border-[var(--esc-panel-border)] py-0.5 pl-2 pr-1 text-[12px] text-[var(--esc-panel-text-secondary)]"
             >

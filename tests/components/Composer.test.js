@@ -315,6 +315,23 @@ describe('Composer', () => {
         }
     });
 
+    it('keeps the files of a draft aside while the backend takes none', async () => {
+        const list = () => wrapper.find('[data-testid="esc-composer-files"]');
+        mountComposer();
+        await input().setValue('Just text');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        await wrapper.setProps({ attachmentsEnabled: false });
+        expect(list().exists()).toBe(false);
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        expect(post.mock.calls[0][1]).not.toHaveProperty('attachments');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('');
+        expect(wrapper.find('[data-testid="esc-composer-discard"]').exists()).toBe(false);
+        await wrapper.setProps({ attachmentsEnabled: true });
+        expect(list().text()).toContain('trace.log');
+    });
+
     it('takes no files when the backend stores none', async () => {
         mountComposer({ attachmentsEnabled: false });
         expect(wrapper.find('input[type="file"]').exists()).toBe(false);
@@ -330,7 +347,8 @@ describe('Composer', () => {
         await nextTick();
         expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-dragging')).toBeUndefined();
         expect(send('drop', { dataTransfer: { types: ['Files'], files } })).toBe(true);
-        expect(send('paste', { clipboardData: { files } })).toBe(true);
+        // Spreadsheet cells come as text and a picture: the browser still pastes the text.
+        expect(send('paste', { clipboardData: { files } })).toBe(false);
         await input().setValue('Just text');
         expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
         await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
