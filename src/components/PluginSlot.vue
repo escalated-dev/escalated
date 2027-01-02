@@ -45,7 +45,7 @@ const registered = useRegisteredComponent();
 // Use the component a plugin registered on the app, or load it from the host
 // app's plugins directory. A built app has only the registered ones.
 const loadPluginComponent = (plugin, component) => {
-    if (registered(component)) return registered(component);
+    if (registered(plugin, component)) return registered(plugin, component);
 
     return defineAsyncComponent({
         loader: () => import(`../../../../plugins/escalated/${plugin}/resources/js/Components/${component}.vue`),

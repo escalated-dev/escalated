@@ -3,24 +3,27 @@ import { describe, expect, it } from 'vitest';
 import PluginSlot from '../../src/components/PluginSlot.vue';
 import { defineEscalatedPlugin } from '../../src/defineEscalatedPlugin';
 
-const show = (component, plugins = []) =>
+const plugin = (slug, name) =>
+    defineEscalatedPlugin({
+        slug,
+        name,
+        components: { Inbox: { props: ['label'], template: `<p class="inbox">${name}: {{ label }}</p>` } },
+    });
+const show = (id, component = 'Inbox') =>
     mount(PluginSlot, {
-        props: { slot: 'ticket.show.actions', components: [{ plugin: 'demo', component, data: { label: 'Hi' } }] },
-        global: { plugins },
+        props: { slot: 'ticket.show.actions', components: [{ plugin: id, component, data: { label: 'Hi' } }] },
+        global: { plugins: [plugin('mail', 'Mail tools'), plugin('crm', 'CRM')] },
     });
 
 describe('PluginSlot', () => {
-    const plugin = defineEscalatedPlugin({
-        name: 'demo',
-        components: { DemoPanel: { props: ['label'], template: '<p class="demo">{{ label }}</p>' } },
+    it('shows the component the plugin registered, by slug or name, with its data', () => {
+        expect(show('mail').find('.inbox').text()).toBe('Mail tools: Hi');
+        expect(show('Mail tools').find('.inbox').text()).toBe('Mail tools: Hi');
+        expect(show('crm').find('.inbox').text()).toBe('CRM: Hi');
     });
 
-    it('shows a component the plugin registered, with its data', () => {
-        expect(show('DemoPanel', [plugin]).find('.demo').text()).toBe('Hi');
-    });
-
-    it('does not take a name every object has for a registered component', () => {
-        expect(() => show('constructor', [plugin])).not.toThrow();
-        expect(show('constructor', [plugin]).find('.demo').exists()).toBe(false);
+    it('does not show the component of another plugin', () => {
+        expect(show('other').find('.inbox').exists()).toBe(false);
+        expect(show('mail', 'constructor').find('.inbox').exists()).toBe(false);
     });
 });

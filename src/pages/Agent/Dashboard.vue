@@ -39,7 +39,7 @@ const registered = useRegisteredComponent();
 
 // Use the component a plugin registered on the app, or load it dynamically
 const loadWidgetComponent = (plugin, component) => {
-    if (registered(component)) return registered(component);
+    if (registered(plugin, component)) return registered(plugin, component);
 
     return defineAsyncComponent(
         () => import(`../../../../../plugins/escalated/${plugin}/resources/js/Components/${component}.vue`),

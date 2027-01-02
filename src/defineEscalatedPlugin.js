@@ -44,6 +44,13 @@ export function defineEscalatedPlugin(options = {}) {
                 Object.entries(options.components).forEach(([name, component]) => {
                     app.component(name, component);
                 });
+
+                // And by plugin, for the page slots and dashboard widgets
+                const properties = app.config.globalProperties;
+                const registry = (properties.$escalatedComponents ??= new Map());
+                [options.slug, options.name].filter(Boolean).forEach((plugin) => {
+                    registry.set(plugin, new Map(Object.entries(options.components)));
+                });
             }
 
             // Register plugin hooks on a global event bus
