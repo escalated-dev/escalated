@@ -173,11 +173,15 @@ function receiveChatMessage(data) {
     if (message.id != null && list.some((m) => !m.pending && String(m.id) === String(message.id))) return;
     // The agent's own message comes back on the channel: it replaces the one
     // shown when it was sent rather than appearing twice.
-    if (message.is_agent) {
+    const sender = message.author?.id ?? message.author_id;
+    const own = sender != null && String(sender) === String(currentUserId.value);
+    if (message.is_agent && (own || sender == null)) {
         const index = list.findIndex(
             (m) => m.pending && (String(m.id) === String(message.id) || m.body === message.body),
         );
         if (index !== -1) {
+            // Only an event that names this agent shows that the line was delivered (sendChatMessage).
+            if (own) list[index].pending = false;
             list.splice(index, 1, { ...list[index], id: message.id ?? list[index].id, pending: false });
             return;
         }
@@ -253,8 +257,16 @@ function chatSendTarget(isNote) {
     return (isNote ? routes.value.note : routes.value.reply) || '';
 }
 
-async function onChatSend(payload) {
+function onChatSend(payload, waitUntil) {
+    const delivery = sendChatMessage(payload);
+    if (waitUntil) waitUntil(delivery);
+    else delivery.catch(() => toast(t('chat.send_failed'), 'error'));
+}
+
+async function sendChatMessage(payload) {
     const isNote = !!payload.is_internal_note;
+    const url = chatSendTarget(isNote);
+    if (!url) throw new Error('No chat message route');
     const local = {
         id: `local-${Date.now()}`,
         body: payload.body,
@@ -267,11 +279,6 @@ async function onChatSend(payload) {
     // Shown at once; a note stays in this view only (the thread lists no notes).
     chatMessages.value.push(local);
 
-    const url = chatSendTarget(isNote);
-    if (!url) {
-        toast(t('chat.send_failed'), 'error');
-        return;
-    }
     try {
         const res = await fetch(url, {
             method: 'POST',
@@ -283,9 +290,11 @@ async function onChatSend(payload) {
         const data = await res.json().catch(() => null);
         const shown = chatMessages.value.find((m) => m.id === local.id);
         if (shown && data?.reply_id != null) shown.id = data.reply_id;
-    } catch {
+    } catch (error) {
+        // It came back on the channel, so it was sent whatever this request says.
+        if (!isNote && !local.pending) return;
         chatMessages.value = chatMessages.value.filter((m) => m.id !== local.id);
-        toast(t('chat.send_failed'), 'error');
+        throw error;
     }
 }
 
