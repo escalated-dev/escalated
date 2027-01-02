@@ -504,6 +504,30 @@ describe('ChatComposer', () => {
             await textarea.trigger('input');
         }
 
+        it.each(['ArrowUp', 'ArrowDown'])(
+            'drops a mention that found nobody yet when %s moves the caret',
+            async (key) => {
+                vi.useFakeTimers();
+                let answer;
+                vi.stubGlobal(
+                    'fetch',
+                    vi.fn(() => new Promise((resolve) => (answer = resolve))),
+                );
+                const wrapper = mountComposer();
+                const textarea = wrapper.find('textarea');
+                await typeInto(textarea, 'First line\n@');
+                const event = new window.KeyboardEvent('keydown', { key, cancelable: true });
+                textarea.element.dispatchEvent(event);
+                expect(event.defaultPrevented).toBe(false);
+                answer({ ok: true, json: async () => [{ id: 1, name: 'Aaron' }] });
+                await vi.runAllTimersAsync();
+                expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+                await textarea.trigger('keydown', { key: 'Tab' });
+                expect(textarea.element.value).toBe('First line\n@');
+                wrapper.unmount();
+            },
+        );
+
         it('neither sends nor picks a stale agent on Enter while a newer search is pending', async () => {
             vi.useFakeTimers();
             vi.stubGlobal(

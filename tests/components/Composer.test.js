@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { createBlock, nextTick, openBlock } from 'vue';
 import Composer from '../../src/components/Composer.vue';
+import { keptDrafts } from '../../src/components/ComposerBox.vue';
 import { clearToasts, useAgentToasts } from '../../src/composables/useAgentToasts';
 
 const post = vi.fn();
@@ -42,6 +43,7 @@ function mountComposer(props = {}) {
 }
 
 beforeEach(() => {
+    keptDrafts.clear();
     clearToasts();
     post.mockReset();
     window.localStorage.clear();
@@ -56,6 +58,391 @@ afterEach(() => {
 const input = () => wrapper.get('[data-testid="esc-composer-input"]');
 
 describe('Composer', () => {
+    it('flushes edits to the original ticket even before autosave fires', async () => {
+        vi.useFakeTimers();
+        window.localStorage.setItem('escalated-draft:ESC-2:reply', 'Other draft');
+        mountComposer();
+        await input().setValue('Still editing');
+        await wrapper.setProps({ draftKey: 'ESC-2' });
+        vi.advanceTimersByTime(600);
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('Still editing');
+        expect(input().element.value).toBe('Other draft');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBe('Other draft');
+    });
+
+    it('restores text on host mode changes even without a local storage key', async () => {
+        mountComposer({ draftKey: '' });
+        await input().setValue('Visible reply');
+        await wrapper.get('[data-testid="esc-composer-reply-tab"]').trigger('click');
+        expect(input().element.value).toBe('Visible reply');
+        await wrapper.setProps({ mode: 'note' });
+        expect(input().element.value).toBe('');
+        await input().setValue('My internal note');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('Visible reply');
+        await wrapper.setProps({ notesOnly: true });
+        expect(input().element.value).toBe('My internal note');
+        expect(wrapper.emitted('update:mode')).toBeUndefined();
+    });
+
+    it('changes the ticket and mode together without writing the outgoing draft into the new ticket', async () => {
+        mountComposer();
+        await input().setValue('Old reply');
+        await wrapper.setProps({ mode: 'note', draftKey: 'ESC-2' });
+        expect(input().element.value).toBe('');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('Old reply');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBeNull();
+    });
+
+    it('saves the outgoing draft to its own ticket when a host template binds the mode first', async () => {
+        window.localStorage.setItem('escalated-draft:ESC-2:note', 'Saved note');
+        // What a template with `:mode` before `:draft-key` compiles to (8: only the listed props change, in order).
+        const Host = {
+            props: ['mode', 'ticket'],
+            render() {
+                const props = { mode: this.mode, 'reply-action': '/reply', 'note-action': '/note' };
+                return (
+                    openBlock(),
+                    createBlock(Composer, { ...props, 'draft-key': this.ticket }, null, 8, ['mode', 'draft-key'])
+                );
+            },
+        };
+        wrapper = mount(Host, { props: { mode: 'note', ticket: 'ESC-1' } });
+        await input().setValue('Unsaved note');
+        await wrapper.setProps({ mode: 'reply', ticket: 'ESC-2' });
+        expect(input().element.value).toBe('');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:note')).toBe('Unsaved note');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:note')).toBe('Saved note');
+    });
+
+    it.each([
+        ['both URLs', { replyAction: '/other/reply', noteAction: '/other/note' }],
+        ['the reply URL', { replyAction: '/other/reply' }],
+        ['the note URL', { noteAction: '/other/note' }],
+    ])('carries nothing to another ticket when no draft key is set and %s changed', async (_, actions) => {
+        mountComposer({ draftKey: undefined });
+        await input().setValue('Reply for the first ticket');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'first.log')] } });
+        await wrapper.setProps({ mode: 'note' });
+        await input().setValue('Note for the first ticket');
+        await wrapper.setProps(actions);
+        expect(input().element.value).toBe('');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+        expect(window.localStorage.length).toBe(0);
+    });
+
+    it('follows a draft that another tab changed or sent meanwhile', async () => {
+        const key = 'escalated-draft:ESC-1:reply';
+        mountComposer();
+        await input().setValue('Old reply');
+        await wrapper.setProps({ mode: 'note' });
+        window.localStorage.setItem(key, 'Newer reply');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('Newer reply');
+
+        // Leaving without an edit writes nothing back.
+        window.localStorage.removeItem(key);
+        await wrapper.setProps({ mode: 'note' });
+        expect(window.localStorage.getItem(key)).toBeNull();
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+    });
+
+    it.each([false, true])(
+        'clears a sent reply with files after the agent left and came back (new files=%s)',
+        async (added) => {
+            const paste = (name) =>
+                input().trigger('paste', { clipboardData: { files: [new window.File(['x'], name)] } });
+            mountComposer();
+            await input().setValue('See attached');
+            await paste('trace.log');
+            await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+            await wrapper.setProps({ draftKey: 'ESC-2' });
+            await wrapper.setProps({ draftKey: 'ESC-1' });
+            expect(input().element.value).toBe('See attached');
+            if (added) await paste('another.log');
+            post.mock.calls[0][2].onSuccess({});
+            await nextTick();
+            expect(input().element.value).toBe('');
+            expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBeNull();
+            const list = wrapper.find('[data-testid="esc-composer-files"]');
+            expect(list.exists() ? list.text() : '').toEqual(added ? expect.stringContaining('another.log') : '');
+        },
+    );
+
+    it('never sends while the agent is committing an input method candidate', async () => {
+        mountComposer();
+        await input().setValue('こんにちは');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true, isComposing: true });
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it('keeps the draft and skips resolving when a redirect reports a failure', async () => {
+        mountComposer();
+        await input().setValue('Keep this reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true });
+        post.mock.calls[0][2].onSuccess({ props: { flash: { error: 'Ticket is closed' } } });
+        await nextTick();
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(input().element.value).toBe('Keep this reply');
+        expect(wrapper.text()).toContain('Ticket is closed');
+        expect(wrapper.emitted('sent')).toBeUndefined();
+    });
+
+    it.each(['text', 'mode', 'ticket'])('reports a refused send after a change of %s', async (change) => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        if (change === 'text') await input().setValue('Original reply, and more');
+        if (change === 'mode') await wrapper.setProps({ mode: 'note' });
+        if (change === 'ticket') await wrapper.setProps({ draftKey: 'ESC-2' });
+        post.mock.calls[0][2].onError({ body: ['The reply is too long.'] });
+        await nextTick();
+        expect(useAgentToasts().toasts.value).toMatchObject([{ message: 'The reply is too long.', tone: 'error' }]);
+        expect(wrapper.find('[data-testid="esc-composer-error"]').exists()).toBe(false);
+    });
+
+    it.each([false, true])('clears a sent reply with files from the other tab (left the ticket=%s)', async (left) => {
+        const paste = (name) => input().trigger('paste', { clipboardData: { files: [new window.File(['x'], name)] } });
+        mountComposer();
+        await input().setValue('See attached');
+        await paste('trace.log');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        if (left) {
+            await wrapper.setProps({ draftKey: 'ESC-2' });
+            await wrapper.setProps({ draftKey: 'ESC-1' });
+        }
+        await paste('another.log');
+        await wrapper.setProps({ mode: 'note' });
+        post.mock.calls[0][2].onSuccess({});
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+        const list = wrapper.get('[data-testid="esc-composer-files"]').text();
+        expect(list).toContain('another.log');
+        expect(list).not.toContain('trace.log');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBeNull();
+    });
+
+    it.each([true, false])('takes the sent files out of a follow-up only when the send worked (ok=%s)', async (ok) => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await input().setValue('One more thing');
+        if (ok) post.mock.calls[0][2].onSuccess({});
+        else post.mock.calls[0][2].onError({});
+        await nextTick();
+        expect(input().element.value).toBe('One more thing');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(!ok);
+    });
+
+    it('keeps late input, files and a send in progress with the ticket they belong to', async () => {
+        mountComposer({ mode: 'note' });
+        const first = input();
+        await first.setValue('Internal');
+        await first.trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        await first.trigger('compositionstart');
+        first.element.value = 'Internal note';
+        await wrapper.setProps({ draftKey: 'ESC-2', mode: 'reply' });
+        await first.trigger('compositionend');
+        expect(input().element.value).toBe('');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+
+        await input().setValue('Public');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        post.mock.calls[0][2].onStart();
+        await wrapper.setProps({ draftKey: 'ESC-1', mode: 'note' });
+        expect(wrapper.get('[data-testid="esc-composer-files"]').text()).toContain('trace.log');
+        expect(wrapper.get('[data-testid="esc-composer-send"]').element.disabled).toBe(false);
+
+        // The same after the page was left and opened again.
+        wrapper.unmount();
+        mountComposer({ draftKey: 'ESC-2' });
+        expect(input().element.value).toBe('Public');
+        expect(wrapper.get('[data-testid="esc-composer-send"]').element.disabled).toBe(true);
+        post.mock.calls[0][2].onSuccess({});
+        post.mock.calls[0][2].onFinish();
+        await nextTick();
+        expect(input().element.value).toBe('');
+        expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBeNull();
+    });
+
+    it.each([
+        ['the mode changes', { mode: 'note' }, { mode: 'reply' }, 'reply'],
+        ['replies become allowed', { notesOnly: true }, { notesOnly: false }, 'note'],
+    ])('never moves a note from an input method into the reply when %s', async (_, props, change, mode) => {
+        mountComposer(props);
+        await input().trigger('compositionstart');
+        input().element.value = 'Internal';
+        await wrapper.setProps(change);
+        await input().trigger('compositionend');
+        await nextTick();
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe(mode);
+        expect(input().element.value).toBe(mode === 'note' ? 'Internal' : '');
+        await wrapper.get(`[data-testid="esc-composer-${mode === 'note' ? 'reply' : 'note'}-tab"]`).trigger('click');
+        expect(input().element.value).toBe(mode === 'note' ? '' : 'Internal');
+    });
+
+    it('forgets a mode change that was taken back while an input method is open', async () => {
+        mountComposer({ mode: 'note' });
+        await input().trigger('compositionstart');
+        await wrapper.setProps({ mode: 'reply' });
+        await wrapper.setProps({ mode: 'note' });
+        input().element.value = 'Internal';
+        await input().trigger('compositionend');
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe('note');
+        expect(input().element.value).toBe('Internal');
+    });
+
+    it('keeps the text and files of a saved draft when storage cannot be read', async () => {
+        vi.useFakeTimers();
+        mountComposer();
+        await input().setValue('See attached');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        vi.advanceTimersByTime(600);
+        const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+            throw new Error('Unavailable');
+        });
+        try {
+            await wrapper.setProps({ mode: 'note' });
+            await wrapper.setProps({ mode: 'reply' });
+            expect(input().element.value).toBe('See attached');
+            expect(wrapper.get('[data-testid="esc-composer-files"]').text()).toContain('trace.log');
+        } finally {
+            blocked.mockRestore();
+        }
+    });
+
+    it('keeps a note in progress a note when replies become allowed', async () => {
+        mountComposer({ notesOnly: true });
+        await input().setValue('Internal');
+        await wrapper.setProps({ notesOnly: false });
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe('note');
+    });
+
+    it('drops the files of a draft that was replaced elsewhere', async () => {
+        mountComposer();
+        await input().setValue('See attached');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        wrapper.unmount();
+        window.localStorage.setItem('escalated-draft:ESC-1:reply', 'Another reply');
+        mountComposer();
+        expect(input().element.value).toBe('Another reply');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+    });
+
+    it('does not bring back an older saved text after the newer one was sent', async () => {
+        vi.useFakeTimers();
+        mountComposer();
+        await input().setValue('First');
+        vi.advanceTimersByTime(600);
+        const real = window.localStorage;
+        const full = vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
+            getItem: (key) => real.getItem(key),
+            removeItem: (key) => real.removeItem(key),
+            setItem: () => {
+                throw new Error('Full');
+            },
+        });
+        try {
+            await input().setValue('First and second');
+            await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+            expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('First');
+            post.mock.calls[0][2].onSuccess({});
+        } finally {
+            full.mockRestore();
+        }
+        wrapper.unmount();
+        mountComposer();
+        expect(input().element.value).toBe('');
+    });
+
+    it('can send again after a host prevented the visit, and keeps only unfinished tickets', async () => {
+        mountComposer();
+        wrapper.unmount();
+        expect(keptDrafts.size).toBe(0);
+        mountComposer();
+        await input().setValue('Reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        expect(post).toHaveBeenCalledTimes(2);
+        const visit = post.mock.calls[1][2];
+        visit.onStart();
+        wrapper.unmount();
+        expect(keptDrafts.size).toBe(1);
+        visit.onSuccess({});
+        visit.onFinish();
+        expect(keptDrafts.size).toBe(0);
+        mountComposer();
+    });
+
+    it('resolves the original ticket without clearing another ticket when a send finishes late', async () => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true, shiftKey: true });
+        await wrapper.setProps({ draftKey: 'ESC-2', replyAction: '/other/reply', statusAction: '/other/status' });
+        await input().setValue('New ticket');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('New ticket');
+        expect(post.mock.calls[1][0]).toBe('/status');
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBeNull();
+        expect(wrapper.emitted('sent')).toBeUndefined();
+    });
+    it('does not erase a follow-up started before the first response arrived', async () => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await input().setValue('One more thing');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('One more thing');
+    });
+    it('clears the sent reply and preserves the note now in progress', async () => {
+        mountComposer();
+        await input().setValue('Original reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await wrapper.setProps({ mode: 'note' });
+        await input().setValue('New note');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('New note');
+        await wrapper.setProps({ mode: 'reply' });
+        expect(input().element.value).toBe('');
+    });
+
+    it('does not claim to save when storage is blocked', async () => {
+        vi.useFakeTimers();
+        const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+            throw new Error('Unavailable');
+        });
+        try {
+            mountComposer();
+            await input().setValue('Keep me');
+            vi.advanceTimersByTime(600);
+            await nextTick();
+            expect(wrapper.text()).not.toContain('Draft saved');
+            expect(input().element.value).toBe('Keep me');
+        } finally {
+            blocked.mockRestore();
+        }
+    });
+
+    it('moves tab focus and restores the selected draft with arrow and Home keys', async () => {
+        mountComposer();
+        await input().setValue('Reply draft');
+        const [reply, note] = wrapper.findAll('[role="tab"]');
+        expect(note.element.tabIndex).toBe(-1);
+        await reply.trigger('keydown', { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(note.element);
+        expect(input().element.value).toBe('');
+        await note.trigger('keydown', { key: 'Home' });
+        expect(document.activeElement).toBe(reply.element);
+        expect(input().element.value).toBe('Reply draft');
+    });
+
     it('posts a reply to the reply action', async () => {
         mountComposer();
         await input().setValue('Thanks, looking into it.');
@@ -230,7 +617,7 @@ describe('Composer', () => {
     });
 
     it('shows that it is sending', async () => {
-        post.mockImplementation(() => {});
+        post.mockImplementation((url, data, options) => options.onStart());
         mountComposer();
         await input().setValue('Hello');
         await wrapper.get('[data-testid="esc-composer-send"]').trigger('click');
@@ -319,6 +706,20 @@ describe('Composer shortcuts', () => {
 describe('Composer attachments and drafts', () => {
     const file = () => new window.File(['x'], 'trace.log', { type: 'text/plain' });
 
+    it('keeps note attachments out of public replies and drops them when changing tickets', async () => {
+        mountComposer({ mode: 'note' });
+        await input().trigger('paste', { clipboardData: { files: [file()] } });
+        await wrapper.setProps({ mode: 'reply' });
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+        await input().setValue('An update');
+        await wrapper.get('[data-testid="esc-composer-send"]').trigger('click');
+        expect(post.mock.calls[0][1].attachments).toEqual([]);
+        await wrapper.setProps({ mode: 'note' });
+        expect(wrapper.get('[data-testid="esc-composer-files"]').text()).toContain('trace.log');
+        await wrapper.setProps({ draftKey: 'ESC-2' });
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+    });
+
     it('attaches files dropped onto it', async () => {
         mountComposer();
         const box = wrapper.get('[data-testid="esc-composer"]');
@@ -383,6 +784,20 @@ describe('Composer AI assist', () => {
         mountComposer();
         expect(wrapper.find('[data-testid="esc-composer-ai-suggest"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="esc-composer-ai-rewrite"]').exists()).toBe(false);
+    });
+
+    it.each(['edit', 'mode', 'ticket'])('ignores a delayed suggestion after a change of %s', async (change) => {
+        let finish;
+        fetchMock.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+        mountComposer({ aiSuggestUrl: '/suggest' });
+        await wrapper.get('[data-testid="esc-composer-ai-suggest"]').trigger('click');
+        if (change === 'edit') await input().setValue('My newer draft');
+        if (change === 'mode') await wrapper.setProps({ mode: 'note' });
+        if (change === 'ticket') await wrapper.setProps({ draftKey: 'ESC-2' });
+        finish({ ok: true, status: 200, json: async () => ({ draft: 'Stale suggestion' }) });
+        await flush();
+        expect(input().element.value).toBe(change === 'edit' ? 'My newer draft' : '');
+        expect(wrapper.find('[data-testid="esc-composer-ai-undo"]').exists()).toBe(false);
     });
 
     it('puts a suggested reply in the box without sending it, and undo restores the text', async () => {

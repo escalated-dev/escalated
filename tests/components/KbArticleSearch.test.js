@@ -108,6 +108,22 @@ describe('KbArticleSearch', () => {
         expect(wrapper.get('[data-testid="esc-kb-failed"]').text()).toBe('Search did not load.');
     });
 
+    it('hides older articles and ignores responses while the next query is debouncing', async () => {
+        wrapper = mount(KbArticleSearch, { props: { searchUrl: '/kb', picker: true, canInsert: true } });
+        await typeQuery('export');
+        let resolve;
+        fetch.mockImplementationOnce(() => new Promise((done) => (resolve = done)));
+        await typeQuery('exporting');
+        expect(wrapper.find('[data-kb-row]').exists()).toBe(false);
+        await wrapper.get('input').setValue('billing');
+        resolve({ ok: true, json: async () => ({ data: articles }) });
+        await flushPromises();
+        expect(wrapper.find('[data-kb-row]').exists()).toBe(false);
+        expect(wrapper.find('[role="status"]').exists()).toBe(true);
+        await wrapper.get('input').setValue('');
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+    });
+
     it('ignores a late answer for an older query', async () => {
         let first;
         fetch.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));

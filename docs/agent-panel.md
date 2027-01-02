@@ -40,14 +40,14 @@ summary, and names the queue from the URL.
   short label per item). Each item filters the list by adding query
   parameters, and clicking it again removes them:
 
-  | Item | Adds |
-  |---|---|
-  | Open | `status=open` |
-  | Urgent | `priority=urgent` |
-  | SLA at risk | `sla_at_risk=1` |
-  | Resolved today | `status=resolved&resolved_today=1` |
+    | Item           | Adds                               |
+    | -------------- | ---------------------------------- |
+    | Open           | `status=open`                      |
+    | Urgent         | `priority=urgent`                  |
+    | SLA at risk    | `sla_at_risk=1`                    |
+    | Resolved today | `status=resolved&resolved_today=1` |
 
-  An item the backend leaves out of `stats` is not shown.
+    An item the backend leaves out of `stats` is not shown.
 
 - `unread` has the same keys as `counts`: how many of those open tickets are
   unread for the current agent. A queue with a number above zero gets a small
@@ -72,13 +72,13 @@ the list. Without it the frontend reads the queue off the query string
 
 All optional; each one only adds to the row when present.
 
-| Field | Shows |
-|---|---|
-| `is_unread` | An accent dot, and the requester and subject in full weight |
-| `requester_online`, `requester.is_online`, `is_live_chat` | A green dot after the requester's name |
-| `latest_reply.body` | The one-line preview (falls back to `description`) |
-| `last_reply_at` | The age (falls back to `updated_at`, then `created_at`) |
-| `first_response_due_at`, `resolution_due_at`, `sla_*_breached` | An SLA marker when breached or due within the hour |
+| Field                                                          | Shows                                                       |
+| -------------------------------------------------------------- | ----------------------------------------------------------- |
+| `is_unread`                                                    | An accent dot, and the requester and subject in full weight |
+| `requester_online`, `requester.is_online`, `is_live_chat`      | A green dot after the requester's name                      |
+| `latest_reply.body`                                            | The one-line preview (falls back to `description`)          |
+| `last_reply_at`                                                | The age (falls back to `updated_at`, then `created_at`)     |
+| `first_response_due_at`, `resolution_due_at`, `sla_*_breached` | An SLA marker when breached or due within the hour          |
 
 The **New ticket** button appears only when the host has a route named
 `escalated.agent.tickets.create`.
@@ -150,16 +150,16 @@ the page offers only "Assign to me".
 
 Actions are offered only when the host has the route:
 
-| Action | Route | Posts |
-|---|---|---|
-| Status, Resolve, Reopen | `escalated.agent.tickets.status` | `status` (`resolved`; `open` to reopen) |
-| Priority | `escalated.agent.tickets.priority` | `priority` |
-| Assign | `escalated.agent.tickets.assign` | `agent_id` |
-| Department | `escalated.agent.tickets.department` | `department_id` (needs `departments`) |
-| Tags | `escalated.agent.tickets.tags` | `tag_ids` |
-| Snooze | `escalated.agent.tickets.snooze`, else `escalated.admin.tickets.snooze` for admins | `snoozed_until` (ISO 8601) |
-| Unsnooze | `escalated.agent.tickets.unsnooze`, else the admin route for admins | nothing |
-| Follow, macros, pin | as before | |
+| Action                  | Route                                                                              | Posts                                   |
+| ----------------------- | ---------------------------------------------------------------------------------- | --------------------------------------- |
+| Status, Resolve, Reopen | `escalated.agent.tickets.status`                                                   | `status` (`resolved`; `open` to reopen) |
+| Priority                | `escalated.agent.tickets.priority`                                                 | `priority`                              |
+| Assign                  | `escalated.agent.tickets.assign`                                                   | `agent_id`                              |
+| Department              | `escalated.agent.tickets.department`                                               | `department_id` (needs `departments`)   |
+| Tags                    | `escalated.agent.tickets.tags`                                                     | `tag_ids`                               |
+| Snooze                  | `escalated.agent.tickets.snooze`, else `escalated.admin.tickets.snooze` for admins | `snoozed_until` (ISO 8601)              |
+| Unsnooze                | `escalated.agent.tickets.unsnooze`, else the admin route for admins                | nothing                                 |
+| Follow, macros, pin     | as before                                                                          |                                         |
 
 Snooze offers 1 hour, 4 hours, tomorrow 9:00, next Monday 9:00 (local time)
 and a date picker; a ticket whose `snoozed_until` is in the future says so in
@@ -170,18 +170,18 @@ then `{ status }` to the status route. Previous and next ticket (`Shift K` /
 
 Ticket fields the page reads beyond the existing ones, all optional:
 
-| Field | Shows |
-|---|---|
-| `requester_tickets` (`[{ id, reference, subject, status, created_at, updated_at }]`) | Previous conversations in the customer panel. `related_tickets` is not used for this: it holds linked tickets. |
-| `requester.organization` (`{ name }` or a string), `organization`, `requester.company` | The customer's organization |
-| `requester_ticket_count` | "N tickets in total" |
-| `requester_online`, `requester_last_seen_at` | "Online now" with a green dot, else "Last seen 12m ago" under the customer's name; nothing when neither is sent or the customer was never seen (`null`) |
-| `custom_fields` (`[{ label, value }]` or `{ label: value }`) | Details; fields without a value are left out |
-| `links_as_parent[].child_ticket`, `links_as_child[].parent_ticket`, `merged_tickets`, `merged_into` | Related tickets |
-| `snoozed_until` | "Snoozed until ..." in the header, and Unsnooze |
-| `requester_type`, `requester_id`, `replies[].author_type`, `replies[].author_id` | Who wrote each message |
-| `activities[].type`, `.properties` (`new_status`, `new_priority`, `agent_id`, `new_department_id`, `tag`), `.causer.name` | System events and the ticket history |
-| `attachments[].size` | The file size on attachment chips |
+| Field                                                                                                                     | Shows                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requester_tickets` (`[{ id, reference, subject, status, created_at, updated_at }]`)                                      | Previous conversations in the customer panel. `related_tickets` is not used for this: it holds linked tickets.                                          |
+| `requester.organization` (`{ name }` or a string), `organization`, `requester.company`                                    | The customer's organization                                                                                                                             |
+| `requester_ticket_count`                                                                                                  | "N tickets in total"                                                                                                                                    |
+| `requester_online`, `requester_last_seen_at`                                                                              | "Online now" with a green dot, else "Last seen 12m ago" under the customer's name; nothing when neither is sent or the customer was never seen (`null`) |
+| `custom_fields` (`[{ label, value }]` or `{ label: value }`)                                                              | Details; fields without a value are left out                                                                                                            |
+| `links_as_parent[].child_ticket`, `links_as_child[].parent_ticket`, `merged_tickets`, `merged_into`                       | Related tickets                                                                                                                                         |
+| `snoozed_until`                                                                                                           | "Snoozed until ..." in the header, and Unsnooze                                                                                                         |
+| `requester_type`, `requester_id`, `replies[].author_type`, `replies[].author_id`                                          | Who wrote each message                                                                                                                                  |
+| `activities[].type`, `.properties` (`new_status`, `new_priority`, `agent_id`, `new_department_id`, `tag`), `.causer.name` | System events and the ticket history                                                                                                                    |
+| `attachments[].size`                                                                                                      | The file size on attachment chips                                                                                                                       |
 
 ### The composer
 
@@ -193,9 +193,13 @@ the email in the tooltip); an internal note turns the whole composer amber
 and says only agents can see it. `Ctrl Enter` (`⌘ Enter` on a Mac) sends,
 `Ctrl Shift Enter` sends and resolves, and Escape leaves an empty box. Files
 can be attached with the paperclip, dropped on the composer or pasted. Drafts
-are kept per ticket and mode in the browser (`escalated-draft:<reference>:<mode>`)
-and can be discarded after a confirmation. `Composer` takes an optional
-`recipient` (`{ name, email }`).
+are kept in the browser per account, agent, ticket and mode
+(`escalated-draft:<channel prefix>:<agent id>:<reference>:<mode>`) and can be
+discarded after a confirmation. Without `auth.user.id` in the shared props no
+draft is kept. A host that uses `Composer` itself passes a
+`draft-key` that differs per account, agent and ticket; without one nothing is
+kept when the composer is closed. `Composer` takes an optional `recipient`
+(`{ name, email }`).
 
 ## The agent's own status
 
@@ -249,13 +253,13 @@ helper: first `escalated.agent.chat.<action>`, then, for an admin,
 the agent side: they take the visitor's token and would record the agent as
 the customer.
 
-| Action | Route name | Used for |
-|---|---|---|
+| Action            | Route name                               | Used for                                                                                             |
+| ----------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `active`, `queue` | `escalated.agent.chat.active` / `.queue` | refreshing the panel's lists (`{ sessions: [chat] }`); without them the panel keeps the shared lists |
-| `accept` | `escalated.agent.chat.accept` | Accept in the panel; then the chat's ticket opens |
-| `message` | `escalated.agent.chat.message` | the chat composer: `{ body, is_internal_note }` |
-| `typing` | `escalated.agent.chat.typing` | the typing indicator |
-| `end`, `transfer` | `escalated.agent.chat.end` / `.transfer` | End Chat and Transfer in the chat bar (`{ agent_id }` or `{ department_id }`) |
+| `accept`          | `escalated.agent.chat.accept`            | Accept in the panel; then the chat's ticket opens                                                    |
+| `message`         | `escalated.agent.chat.message`           | the chat composer: `{ body, is_internal_note }`                                                      |
+| `typing`          | `escalated.agent.chat.typing`            | the typing indicator                                                                                 |
+| `end`, `transfer` | `escalated.agent.chat.end` / `.transfer` | End Chat and Transfer in the chat bar (`{ agent_id }` or `{ department_id }`)                        |
 
 A host without a chat message route gets the composer's lines through the
 ticket's reply route (`escalated.agent.tickets.reply`), and notes through its
@@ -282,14 +286,13 @@ a popover with the feed, newest first. It appears only when the backend shares
 { "notifications": { "unread_count": 3 } }
 ```
 
-(inside the shared `escalated` prop). The count shows on the bell (99+ past
-99) and follows every answer from the backend.
+(inside the shared `escalated` prop). The count shows on the bell (99+ past 99) and follows every answer from the backend.
 
-| Action | Route | Answer |
-|---|---|---|
-| Open the popover, Show more, Unread only | `GET escalated.agent.notifications.index` (`?page=`, `?unread=1`) | `{ data: [items], meta: { current_page, last_page, per_page, total }, unread_count }` |
-| Click an item | `POST escalated.agent.notifications.read` (the item's `id`) | `{ unread_count }` |
-| Mark all read (shown only with the route) | `POST escalated.agent.notifications.read-all` | `{ unread_count }` |
+| Action                                    | Route                                                             | Answer                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Open the popover, Show more, Unread only  | `GET escalated.agent.notifications.index` (`?page=`, `?unread=1`) | `{ data: [items], meta: { current_page, last_page, per_page, total }, unread_count }` |
+| Click an item                             | `POST escalated.agent.notifications.read` (the item's `id`)       | `{ unread_count }`                                                                    |
+| Mark all read (shown only with the route) | `POST escalated.agent.notifications.read-all`                     | `{ unread_count }`                                                                    |
 
 An item is `{ id, type, title, body, ticket, url, created_at, read_at }`.
 Clicking it marks it read and opens `url` (an Inertia visit on the same

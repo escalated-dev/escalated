@@ -1404,13 +1404,14 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                         <Composer
                             v-else
                             ref="composerRef"
+                            :key="composerKey"
                             v-model:mode="composerMode"
                             :reply-action="routes.reply || ''"
                             :note-action="routes.note || ''"
                             :status-action="notesOnly ? '' : routes.status || ''"
                             :canned-responses="cannedResponses"
                             :notes-only="notesOnly"
-                            :draft-key="ticket.reference"
+                            :draft-key="draftKey"
                             :recipient="{
                                 name: ticket.requester?.name || ticket.requester_name || '',
                                 email: ticket.requester?.email || ticket.requester_email || '',

@@ -41,6 +41,12 @@ function scrollActiveIntoView() {
 function onKeydown(e) {
     if (!props.visible) return false;
 
+    if (!props.suggestions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        // The key moves the caret away from the mention.
+        emit('close');
+        return false;
+    }
+
     if (e.key === 'ArrowDown') {
         e.preventDefault();
         activeIndex.value = (activeIndex.value + 1) % props.suggestions.length;
@@ -79,6 +85,7 @@ function onKeydown(e) {
 }
 
 function selectAgent(agent) {
+    if (props.pending) return;
     emit('select', agent);
 }
 
@@ -110,6 +117,7 @@ defineExpose({ onKeydown });
                 :key="agent.id"
                 type="button"
                 role="option"
+                :disabled="pending"
                 :aria-selected="index === activeIndex"
                 :class="[
                     'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors',

@@ -47,7 +47,7 @@ export function useMentions(options = {}) {
         const textBeforeCursor = text.slice(0, cursorPos);
 
         // Find the last `@` that starts a mention (preceded by whitespace or start of string)
-        const mentionMatch = textBeforeCursor.match(/(?:^|[\s(])@([a-zA-Z0-9_ ]*)$/);
+        const mentionMatch = textBeforeCursor.match(/(?:^|[\s(])@([\p{L}\p{M}\p{N}_ '’-]*)$/u);
 
         if (mentionMatch) {
             const searchQuery = mentionMatch[1];

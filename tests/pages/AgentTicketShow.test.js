@@ -81,11 +81,11 @@ function makeTicket(overrides = {}) {
     };
 }
 
-function pageAt(escalated = {}) {
+function pageAt(escalated = {}, user = { id: 7, name: 'Mike Agent' }) {
     usePage.mockReturnValue({
         url: '/support/agent/tickets/ESC-1042',
         props: {
-            auth: { user: { id: 7, name: 'Mike Agent' } },
+            auth: { user },
             escalated: { prefix: 'support', is_agent: true, show_powered_by: false, ...escalated },
         },
     });
@@ -98,8 +98,8 @@ const route = vi.fn((name, params) => {
 
 let wrapper;
 
-function mountPage(props = {}, escalated = {}) {
-    pageAt(escalated);
+function mountPage(props = {}, escalated = {}, user = undefined) {
+    pageAt(escalated, user);
     vi.stubGlobal('route', route);
     wrapper = mount(TicketShow, {
         props: {
@@ -138,6 +138,34 @@ afterEach(() => {
 const press = (key) => document.dispatchEvent(new window.KeyboardEvent('keydown', { key, cancelable: true }));
 
 describe('Agent/TicketShow without the new props', () => {
+    it('keeps no draft when the host does not say who the agent is', async () => {
+        const input = () => wrapper.get('[data-testid="esc-composer-input"]');
+        window.localStorage.setItem('escalated-draft:ESC-1042:reply', 'From an earlier version');
+        mountPage({}, {}, null);
+        expect(input().element.value).toBe('');
+        await input().setValue('Whose is this?');
+        await wrapper.setProps({ ticket: makeTicket({ id: 2, reference: 'ESC-2' }) });
+        expect(input().element.value).toBe('');
+        wrapper.unmount();
+        expect(window.localStorage.length).toBe(1);
+        mountPage({}, {}, null);
+        expect(input().element.value).toBe('');
+    });
+
+    it('keeps a saved draft with its own account and agent', async () => {
+        const text = () => wrapper.get('[data-testid="esc-composer-input"]').element.value;
+        const account = (channel_prefix) => ({ broadcasting: { channel_prefix } });
+        mountPage({}, account('one'));
+        await wrapper.get('[data-testid="esc-composer-input"]').setValue('For account one');
+        wrapper.unmount();
+        expect(window.localStorage.getItem('escalated-draft:one:7:ESC-1042:reply')).toBe('For account one');
+        mountPage({}, account('two'));
+        expect(text()).toBe('');
+        wrapper.unmount();
+        mountPage({}, account('one'));
+        expect(text()).toBe('For account one');
+    });
+
     it('shows the ticket alone with a way back to the list', () => {
         mountPage();
         expect(wrapper.find('[data-testid="esc-show-list"]').exists()).toBe(false);

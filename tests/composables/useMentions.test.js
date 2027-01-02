@@ -106,6 +106,15 @@ describe('useMentions', () => {
         vi.unstubAllGlobals();
     });
 
+    it.each(['Zoë', 'Miyuki 李', 'مريم', "O'Brian", 'Anne-Marie', 'Jose\u0301', 'O’Neil'])('recognizes @%s', (name) => {
+        const wrapper = mount(TestComponent);
+        const text = 'Hi @' + name;
+        wrapper.vm.onTextChange({ selectionStart: text.length }, text);
+        expect(wrapper.vm.query).toBe(name);
+        expect(wrapper.vm.insertMention(text, { name })).toBe('Hi @{' + name + '} ');
+        wrapper.unmount();
+    });
+
     it('does not activate for @ in middle of word', async () => {
         const wrapper = mount(TestComponent);
         const vm = wrapper.vm;
