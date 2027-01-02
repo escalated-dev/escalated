@@ -14,6 +14,7 @@ import { requestJson, routeOr } from '../utils/agentApi';
  * count are fetched again and replace what is here.
  */
 const QUIET_MS = 1000;
+const MAX_RECENT = 200;
 
 const count = ref(0);
 const rows = ref([]);
@@ -35,6 +36,8 @@ let skipped = false;
 let timer = null;
 // Whether this tab has changed the count, so a page may carry an older one.
 let counted = false;
+// The ids of the latest broadcasts, which may be sent again.
+const recent = new Set();
 
 const items = computed(() => {
     if (!page.value) return [];
@@ -150,7 +153,7 @@ async function post(url, ids, all = false) {
 }
 
 async function markRead(item) {
-    if (!item || item.read_at) return;
+    if (!item || item.read_at || pending.value.some(({ ids }) => ids.includes(item.id))) return;
     const url = notificationRoutes().read(item.id);
     if (url) return post(url, [item.id]);
 }
@@ -167,8 +170,11 @@ async function markAllRead() {
 
 /** A notification broadcast on the agent's channel. */
 function receive(item) {
-    if (!item || item.id == null || rows.value.some((row) => row.id === item.id)) return;
-    if (!unreadOnly.value || !item.read_at) rows.value = [item, ...rows.value];
+    if (!item || item.id == null || recent.has(item.id) || rows.value.some((row) => row.id === item.id)) return;
+    recent.add(item.id);
+    if (recent.size > MAX_RECENT) recent.delete(recent.values().next().value);
+    // Before the feed is opened only the count is needed.
+    if (page.value && (!unreadOnly.value || !item.read_at)) rows.value = [item, ...rows.value];
     if (!item.read_at) count.value++;
     counted = true;
     if (fetching) missed = true;
@@ -190,6 +196,7 @@ export function resetNotifications() {
     missed = false;
     skipped = false;
     counted = false;
+    recent.clear();
     pending.value = [];
     count.value = 0;
     rows.value = [];

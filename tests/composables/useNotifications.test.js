@@ -361,6 +361,30 @@ describe('notification feed', () => {
         expect(feed.unreadCount.value).toBe(1);
     });
 
+    it('counts a replayed notification only once after it moved off the first page', async () => {
+        await open();
+        for (const id of [1, 2, 3, 4]) {
+            add(id);
+            feed.receive({ id, read_at: null });
+        }
+        feed.markRead(feed.items.value[0]);
+        await settle();
+        expect(ids(feed.items.value)).toEqual([4, 3, 2]);
+        feed.receive({ id: 1, read_at: null });
+        expect(ids(feed.items.value)).toEqual([4, 3, 2]);
+        expect(feed.unreadCount.value).toBe(3);
+    });
+
+    it('posts one read for a notification that is clicked twice', async () => {
+        add(1, 2);
+        await open();
+        const item = feed.items.value[0];
+        feed.markRead(item);
+        feed.markRead(item);
+        expect(calls).toHaveLength(1);
+        expect(feed.unreadCount.value).toBe(1);
+    });
+
     it('counts a replayed notification only once before the feed is opened', () => {
         feed.receive({ id: 'a' });
         feed.receive({ id: 'a' });
