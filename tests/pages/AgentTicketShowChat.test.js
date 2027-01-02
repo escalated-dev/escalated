@@ -219,20 +219,45 @@ describe('Agent/TicketShow chat messages', () => {
         }
     });
 
-    it('does not offer a line again that came back on the channel before its request failed', async () => {
+    it.each([
+        ['this agent', () => ({ id: pageProps.auth.user.id, name: 'Ada' }), false],
+        ['a colleague', () => ({ id: 99, name: 'Bo' }), true],
+        ['someone the event does not identify', () => 'Ada', true],
+    ])('takes a line from the channel as delivered only from its sender (%s)', async (_, author, offered) => {
         const wrapper = mountPage(vi.fn(allRoutes));
         const input = wrapper.getComponent(ChatComposer).get('textarea');
         await input.setValue('Delivered');
         let refuse;
         fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
         await input.trigger('keydown', { key: 'Enter' });
-        chatCallbacks.current.onMessage({ reply_id: 900, body: 'Delivered', is_agent: true });
+        chatCallbacks.current.onMessage({ reply_id: 900, body: 'Delivered', author: author(), is_agent: true });
         refuse({ ok: false, status: 504 });
         await flushPromises();
-        expect(input.element.value).toBe('');
-        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        expect(input.element.value).toBe(offered ? 'Delivered' : '');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(offered);
         expect(wrapper.getComponent(ChatThread).props('messages')).toMatchObject([{ id: 900, body: 'Delivered' }]);
         wrapper.unmount();
+    });
+
+    it('keeps no unsent text when the host does not say who the agent is', async () => {
+        const { user } = pageProps.auth;
+        pageProps.auth.user = null;
+        try {
+            const input = () => wrapper.getComponent(ChatComposer).get('textarea');
+            let wrapper = mountPage(vi.fn(allRoutes), { chat_session_id: null });
+            await input().setValue('Whose is this?');
+            await wrapper.setProps({
+                ticket: { ...ticket, id: 12, reference: 'ESC-00012', chat_session_id: null },
+            });
+            expect(input().element.value).toBe('');
+            wrapper.unmount();
+            expect(keptDrafts.size).toBe(0);
+            wrapper = mountPage(vi.fn(allRoutes), { chat_session_id: null });
+            expect(input().element.value).toBe('');
+            wrapper.unmount();
+        } finally {
+            pageProps.auth.user = user;
+        }
     });
 
     it('keeps unsent text with its own account and agent', async () => {
@@ -250,8 +275,8 @@ describe('Agent/TicketShow chat messages', () => {
 
     it('keeps a refused line with its ticket when neither ticket has a chat session id', async () => {
         const wrapper = mountPage(vi.fn(allRoutes), { chat_session_id: null });
-        const composer = wrapper.getComponent(ChatComposer);
-        const input = () => composer.get('textarea');
+        const composer = () => wrapper.getComponent(ChatComposer);
+        const input = () => composer().get('textarea');
         await input().setValue('For the first ticket');
         let refuse;
         fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
@@ -261,7 +286,7 @@ describe('Agent/TicketShow chat messages', () => {
         refuse({ ok: false, status: 422 });
         await flushPromises();
         expect(input().element.value).toBe('');
-        expect(composer.find('[role="alert"]').exists()).toBe(false);
+        expect(composer().find('[role="alert"]').exists()).toBe(false);
         // A session that starts later does not change whose text this is.
         await input().setValue('For the second ticket');
         await wrapper.setProps({ ticket: { ...second, chat_session_id: 43 } });

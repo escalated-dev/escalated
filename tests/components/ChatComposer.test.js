@@ -261,6 +261,17 @@ describe('ChatComposer', () => {
         wrapper.unmount();
     });
 
+    it('keeps text from an open input method when the chat is left', async () => {
+        const wrapper = mountComposer({ draftKey: 'chat-1' });
+        await wrapper.get('textarea').trigger('compositionstart');
+        wrapper.get('textarea').element.value = 'こんにちは';
+        await wrapper.setProps({ draftKey: 'chat-2' });
+        expect(wrapper.get('textarea').element.value).toBe('');
+        await wrapper.setProps({ draftKey: 'chat-1' });
+        expect(wrapper.get('textarea').element.value).toBe('こんにちは');
+        wrapper.unmount();
+    });
+
     it('keeps unsent and refused text when the page is opened again', async () => {
         let refuse;
         const props = {

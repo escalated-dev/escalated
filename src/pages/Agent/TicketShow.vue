@@ -173,12 +173,16 @@ function receiveChatMessage(data) {
     if (message.id != null && list.some((m) => !m.pending && String(m.id) === String(message.id))) return;
     // The agent's own message comes back on the channel: it replaces the one
     // shown when it was sent rather than appearing twice.
-    if (message.is_agent) {
+    const sender = message.author?.id ?? message.author_id;
+    const own = sender != null && String(sender) === String(currentUserId.value);
+    if (message.is_agent && (own || sender == null)) {
         const index = list.findIndex(
             (m) => m.pending && (String(m.id) === String(message.id) || m.body === message.body),
         );
         if (index !== -1) {
-            Object.assign(list[index], { id: message.id ?? list[index].id, pending: false });
+            // Only an event that names this agent shows that the line was delivered (sendChatMessage).
+            if (own) list[index].pending = false;
+            list.splice(index, 1, { ...list[index], id: message.id ?? list[index].id, pending: false });
             return;
         }
     }

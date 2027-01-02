@@ -93,6 +93,7 @@ let typingTimer = null;
 let mounted = true;
 onBeforeUnmount(() => {
     mounted = false;
+    if (composing.value) body.value = textareaRef.value.value;
     keep();
     window.clearTimeout(typingTimer);
 });

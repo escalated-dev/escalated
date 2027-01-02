@@ -221,6 +221,11 @@ const assignedToMe = computed(
     () => props.currentUserId != null && String(props.ticket.assigned_to ?? '') === String(props.currentUserId),
 );
 const canAssign = computed(() => !props.notesOnly && !!props.routes.assign);
+// One composer per account, agent and ticket. Unsent text is kept only when the agent is known.
+const composerKey = computed(() =>
+    [props.channelPrefix, props.currentUserId, props.ticket.reference ?? props.ticket.id].join(':'),
+);
+const draftKey = computed(() => (props.currentUserId ? composerKey.value : ''));
 const canAssignToMe = computed(() => canAssign.value && props.currentUserId != null && !assignedToMe.value);
 // A live chat can go to any agent the ticket can be assigned to but the one
 // running it.
@@ -1386,12 +1391,9 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                             class="overflow-hidden rounded-[var(--esc-radius-lg,8px)] border border-[var(--esc-panel-border-input)]"
                         >
                             <ChatComposer
+                                :key="composerKey"
                                 :session-id="ticket.chat_session_id"
-                                :draft-key="
-                                    [channelPrefix, currentUserId, ticket.reference ?? ticket.id]
-                                        .filter(Boolean)
-                                        .join(':')
-                                "
+                                :draft-key="draftKey"
                                 :send-endpoint="chat.sendEndpoint || ''"
                                 :typing-endpoint="chat.typingEndpoint || ''"
                                 :allow-attachments="chat.allowAttachments !== false"
