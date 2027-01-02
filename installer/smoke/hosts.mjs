@@ -34,7 +34,11 @@ export const hosts = {
             assert(existsSync(join(dir, 'config/escalated.php')));
             run('php', 'artisan', 'migrate', '--no-interaction');
             run('php', 'artisan', 'db:table', 'escalated_tickets');
-            const { version } = JSON.parse(read('node_modules/@escalated-dev/escalated/package.json'));
+            const installed = ['escalated', '@escalated-dev/escalated'].filter((name) =>
+                existsSync(join(dir, 'node_modules', name, 'package.json')),
+            );
+            assert.equal(installed.length, 1, 'UI packages: ' + installed);
+            const { version } = JSON.parse(read('node_modules/' + installed[0] + '/package.json'));
             assert.match(version, /^\d+\.\d+\.\d+$/);
             assert(version.localeCompare(minimumUiVersion, 'en', { numeric: true }) >= 0, 'UI ' + version);
         },

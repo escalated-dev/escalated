@@ -176,6 +176,8 @@ export function detect(dir) {
 }
 
 const ui = '@escalated-dev/escalated';
+// Every release is published under both names. An app needs only one of them.
+const installedUi = (deps) => [ui, 'escalated'].find((name) => deps[name]);
 export const minimumUiVersion = '0.12.18';
 const uiVersion = '0.12.18';
 const names = {
@@ -277,7 +279,8 @@ function frontend(ctx) {
     if (!ctx.files.has('package.json')) {
         return manual('In the Vue app, install ' + ui + '@' + uiVersion + ' and register the Inertia pages.');
     }
-    if (ctx.deps[ui]) return manual('Verify that the existing ' + ui + ' is ' + minimumUiVersion + ' or later.');
+    const installed = installedUi(ctx.deps);
+    if (installed) return manual('Verify that the existing ' + installed + ' is ' + minimumUiVersion + ' or later.');
     if (ctx.pmProblem) {
         return manual(ctx.pmProblem + ' Then add ' + ui + '@' + uiVersion + ' with the project package manager.');
     }
@@ -295,7 +298,7 @@ function laravelSteps(ctx) {
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
         steps.push(frontend(ctx), manual('Escalated configuration exists. Review pending migrations and permissions.'));
-    } else if (pm === 'npm' && files.has('package.json') && !deps[ui]) {
+    } else if (pm === 'npm' && files.has('package.json') && !installedUi(deps)) {
         steps.push({
             ...command('php', 'artisan', 'escalated:install'),
             detail: 'Publishes files, can change .env and the User model, runs npm and offers migrations and permission seeding. Review the database first.',
