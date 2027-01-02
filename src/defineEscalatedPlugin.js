@@ -44,15 +44,15 @@ export function defineEscalatedPlugin(options = {}) {
                 Object.entries(options.components).forEach(([name, component]) => {
                     app.component(name, component);
                 });
-
-                // And by plugin, for the page slots and dashboard widgets
-                const properties = app.config.globalProperties;
-                (properties.$escalatedComponents ??= []).push({
-                    slug: options.slug,
-                    name: options.name,
-                    components: new Map(Object.entries(options.components)),
-                });
             }
+
+            // And by plugin, for the page slots and dashboard widgets
+            const properties = app.config.globalProperties;
+            (properties.$escalatedComponents ??= []).push({
+                slug: options.slug,
+                name: options.name,
+                components: new Map(Object.entries(options.components || {})),
+            });
 
             // Register plugin hooks on a global event bus
             if (options.hooks) {

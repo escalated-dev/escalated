@@ -30,6 +30,12 @@ describe('PluginSlot', () => {
     });
 
     it('does not show the component of another plugin', () => {
+        const empty = defineEscalatedPlugin({ slug: 'mail', name: 'Mail tools' });
+        expect(
+            show('mail', 'Inbox', [plugin('other-mail', 'mail'), empty])
+                .find('.inbox')
+                .exists(),
+        ).toBe(false);
         expect(show('other').find('.inbox').exists()).toBe(false);
         expect(show('mail', 'constructor').find('.inbox').exists()).toBe(false);
     });
