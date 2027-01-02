@@ -221,6 +221,11 @@ const assignedToMe = computed(
     () => props.currentUserId != null && String(props.ticket.assigned_to ?? '') === String(props.currentUserId),
 );
 const canAssign = computed(() => !props.notesOnly && !!props.routes.assign);
+// One composer per account, agent and ticket. Unsent text is kept only when the agent is known.
+const composerKey = computed(() =>
+    [props.channelPrefix, props.currentUserId, props.ticket.reference ?? props.ticket.id].join(':'),
+);
+const draftKey = computed(() => (props.currentUserId ? composerKey.value : ''));
 const canAssignToMe = computed(() => canAssign.value && props.currentUserId != null && !assignedToMe.value);
 // A live chat can go to any agent the ticket can be assigned to but the one
 // running it.
@@ -1397,15 +1402,14 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                         <Composer
                             v-else
                             ref="composerRef"
+                            :key="composerKey"
                             v-model:mode="composerMode"
                             :reply-action="routes.reply || ''"
                             :note-action="routes.note || ''"
                             :status-action="notesOnly ? '' : routes.status || ''"
                             :canned-responses="cannedResponses"
                             :notes-only="notesOnly"
-                            :draft-key="
-                                [channelPrefix, currentUserId, ticket.reference ?? ticket.id].filter(Boolean).join(':')
-                            "
+                            :draft-key="draftKey"
                             :recipient="{
                                 name: ticket.requester?.name || ticket.requester_name || '',
                                 email: ticket.requester?.email || ticket.requester_email || '',

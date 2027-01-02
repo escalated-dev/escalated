@@ -106,6 +106,7 @@ function onCompositionEnd() {
 }
 
 function setMode(mode, notify = true) {
+    afterComposing = null;
     if (mode === currentMode.value || (mode === 'reply' && !canReply.value)) return;
     if (composing) {
         afterComposing = () => setMode(mode, notify);
@@ -143,19 +144,23 @@ function storageKey(mode = currentMode.value) {
     return props.draftKey ? `escalated-draft:${props.draftKey}:${mode}` : '';
 }
 
+/** The saved text, '' without one, or null when storage cannot be read. */
 function stored(mode) {
     const key = storageKey(mode);
+    if (!key) return '';
+    const target = storage();
     try {
-        return (key && storage()?.getItem(key)) || '';
+        return target && (target.getItem(key) || '');
     } catch {
-        return '';
+        return null;
     }
 }
 
 /** Show the saved draft, unless the box holds text that could not be saved. */
 function loadDraft() {
-    if (body.value && !draftSaved.value) return;
+    if (body.value.trim() && !draftSaved.value) return;
     const text = stored(currentMode.value);
+    if (text === null) return;
     // Changed elsewhere: the files here belong to the old text.
     if (text !== saved.value) files.value = [];
     body.value = saved.value = text;

@@ -285,6 +285,36 @@ describe('Composer', () => {
         expect(input().element.value).toBe(mode === 'note' ? '' : 'Internal');
     });
 
+    it('forgets a mode change that was taken back while an input method is open', async () => {
+        mountComposer({ mode: 'note' });
+        await input().trigger('compositionstart');
+        await wrapper.setProps({ mode: 'reply' });
+        await wrapper.setProps({ mode: 'note' });
+        input().element.value = 'Internal';
+        await input().trigger('compositionend');
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe('note');
+        expect(input().element.value).toBe('Internal');
+    });
+
+    it('keeps the text and files of a saved draft when storage cannot be read', async () => {
+        vi.useFakeTimers();
+        mountComposer();
+        await input().setValue('See attached');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        vi.advanceTimersByTime(600);
+        const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+            throw new Error('Unavailable');
+        });
+        try {
+            await wrapper.setProps({ mode: 'note' });
+            await wrapper.setProps({ mode: 'reply' });
+            expect(input().element.value).toBe('See attached');
+            expect(wrapper.get('[data-testid="esc-composer-files"]').text()).toContain('trace.log');
+        } finally {
+            blocked.mockRestore();
+        }
+    });
+
     it('keeps a note in progress a note when replies become allowed', async () => {
         mountComposer({ notesOnly: true });
         await input().setValue('Internal');

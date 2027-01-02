@@ -195,7 +195,8 @@ and says only agents can see it. `Ctrl Enter` (`⌘ Enter` on a Mac) sends,
 can be attached with the paperclip, dropped on the composer or pasted. Drafts
 are kept in the browser per account, agent, ticket and mode
 (`escalated-draft:<channel prefix>:<agent id>:<reference>:<mode>`) and can be
-discarded after a confirmation. A host that uses `Composer` itself passes a
+discarded after a confirmation. Without `auth.user.id` in the shared props no
+draft is kept. A host that uses `Composer` itself passes a
 `draft-key` that differs per account, agent and ticket; without one nothing is
 kept when the composer is closed. `Composer` takes an optional `recipient`
 (`{ name, email }`).
