@@ -9,10 +9,11 @@ const plugin = (slug, name) =>
         name,
         components: { Inbox: { props: ['label'], template: `<p class="inbox">${name}: {{ label }}</p>` } },
     });
-const show = (id, component = 'Inbox') =>
+const installed = [plugin('mail', 'Mail tools'), plugin('crm', 'CRM'), plugin('other-mail', 'mail')];
+const show = (id, component = 'Inbox', plugins = installed) =>
     mount(PluginSlot, {
         props: { slot: 'ticket.show.actions', components: [{ plugin: id, component, data: { label: 'Hi' } }] },
-        global: { plugins: [plugin('mail', 'Mail tools'), plugin('crm', 'CRM')] },
+        global: { plugins },
     });
 
 describe('PluginSlot', () => {
@@ -20,6 +21,12 @@ describe('PluginSlot', () => {
         expect(show('mail').find('.inbox').text()).toBe('Mail tools: Hi');
         expect(show('Mail tools').find('.inbox').text()).toBe('Mail tools: Hi');
         expect(show('crm').find('.inbox').text()).toBe('CRM: Hi');
+    });
+
+    it('takes a slug before another plugin with that name, in any order', () => {
+        for (const plugins of [installed, [...installed].reverse()]) {
+            expect(show('mail', 'Inbox', plugins).find('.inbox').text()).toBe('Mail tools: Hi');
+        }
     });
 
     it('does not show the component of another plugin', () => {

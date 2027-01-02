@@ -47,9 +47,10 @@ export function defineEscalatedPlugin(options = {}) {
 
                 // And by plugin, for the page slots and dashboard widgets
                 const properties = app.config.globalProperties;
-                const registry = (properties.$escalatedComponents ??= new Map());
-                [options.slug, options.name].filter(Boolean).forEach((plugin) => {
-                    registry.set(plugin, new Map(Object.entries(options.components)));
+                (properties.$escalatedComponents ??= []).push({
+                    slug: options.slug,
+                    name: options.name,
+                    components: new Map(Object.entries(options.components)),
                 });
             }
 
