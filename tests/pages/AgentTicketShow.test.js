@@ -138,6 +138,20 @@ afterEach(() => {
 const press = (key) => document.dispatchEvent(new window.KeyboardEvent('keydown', { key, cancelable: true }));
 
 describe('Agent/TicketShow without the new props', () => {
+    it('keeps a saved draft with its own account and agent', async () => {
+        const text = () => wrapper.get('[data-testid="esc-composer-input"]').element.value;
+        const account = (channel_prefix) => ({ broadcasting: { channel_prefix } });
+        mountPage({}, account('one'));
+        await wrapper.get('[data-testid="esc-composer-input"]').setValue('For account one');
+        wrapper.unmount();
+        expect(window.localStorage.getItem('escalated-draft:one:7:ESC-1042:reply')).toBe('For account one');
+        mountPage({}, account('two'));
+        expect(text()).toBe('');
+        wrapper.unmount();
+        mountPage({}, account('one'));
+        expect(text()).toBe('For account one');
+    });
+
     it('shows the ticket alone with a way back to the list', () => {
         mountPage();
         expect(wrapper.find('[data-testid="esc-show-list"]').exists()).toBe(false);

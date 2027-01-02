@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createBlock, nextTick, openBlock } from 'vue';
 import Composer from '../../src/components/Composer.vue';
-import { resetComposerDrafts } from '../../src/components/ComposerBox.vue';
+import { keptDrafts } from '../../src/components/ComposerBox.vue';
 import { clearToasts, useAgentToasts } from '../../src/composables/useAgentToasts';
 
 const post = vi.fn();
@@ -43,7 +43,7 @@ function mountComposer(props = {}) {
 }
 
 beforeEach(() => {
-    resetComposerDrafts();
+    keptDrafts.clear();
     clearToasts();
     post.mockReset();
     window.localStorage.clear();
@@ -252,6 +252,7 @@ describe('Composer', () => {
 
         await input().setValue('Public');
         await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        post.mock.calls[0][2].onStart();
         await wrapper.setProps({ draftKey: 'ESC-1', mode: 'note' });
         expect(wrapper.get('[data-testid="esc-composer-files"]').text()).toContain('trace.log');
         expect(wrapper.get('[data-testid="esc-composer-send"]').element.disabled).toBe(false);
@@ -266,6 +267,85 @@ describe('Composer', () => {
         await nextTick();
         expect(input().element.value).toBe('');
         expect(window.localStorage.getItem('escalated-draft:ESC-2:reply')).toBeNull();
+    });
+
+    it.each([
+        ['the mode changes', { mode: 'note' }, { mode: 'reply' }, 'reply'],
+        ['replies become allowed', { notesOnly: true }, { notesOnly: false }, 'note'],
+    ])('never moves a note from an input method into the reply when %s', async (_, props, change, mode) => {
+        mountComposer(props);
+        await input().trigger('compositionstart');
+        input().element.value = 'Internal';
+        await wrapper.setProps(change);
+        await input().trigger('compositionend');
+        await nextTick();
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe(mode);
+        expect(input().element.value).toBe(mode === 'note' ? 'Internal' : '');
+        await wrapper.get(`[data-testid="esc-composer-${mode === 'note' ? 'reply' : 'note'}-tab"]`).trigger('click');
+        expect(input().element.value).toBe(mode === 'note' ? '' : 'Internal');
+    });
+
+    it('keeps a note in progress a note when replies become allowed', async () => {
+        mountComposer({ notesOnly: true });
+        await input().setValue('Internal');
+        await wrapper.setProps({ notesOnly: false });
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe('note');
+    });
+
+    it('drops the files of a draft that was replaced elsewhere', async () => {
+        mountComposer();
+        await input().setValue('See attached');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        wrapper.unmount();
+        window.localStorage.setItem('escalated-draft:ESC-1:reply', 'Another reply');
+        mountComposer();
+        expect(input().element.value).toBe('Another reply');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+    });
+
+    it('does not bring back an older saved text after the newer one was sent', async () => {
+        vi.useFakeTimers();
+        mountComposer();
+        await input().setValue('First');
+        vi.advanceTimersByTime(600);
+        const real = window.localStorage;
+        const full = vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
+            getItem: (key) => real.getItem(key),
+            removeItem: (key) => real.removeItem(key),
+            setItem: () => {
+                throw new Error('Full');
+            },
+        });
+        try {
+            await input().setValue('First and second');
+            await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+            expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('First');
+            post.mock.calls[0][2].onSuccess({});
+        } finally {
+            full.mockRestore();
+        }
+        wrapper.unmount();
+        mountComposer();
+        expect(input().element.value).toBe('');
+    });
+
+    it('can send again after a host prevented the visit, and keeps only unfinished tickets', async () => {
+        mountComposer();
+        wrapper.unmount();
+        expect(keptDrafts.size).toBe(0);
+        mountComposer();
+        await input().setValue('Reply');
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        expect(post).toHaveBeenCalledTimes(2);
+        const visit = post.mock.calls[1][2];
+        visit.onStart();
+        wrapper.unmount();
+        expect(keptDrafts.size).toBe(1);
+        visit.onSuccess({});
+        visit.onFinish();
+        expect(keptDrafts.size).toBe(0);
+        mountComposer();
     });
 
     it('resolves the original ticket without clearing another ticket when a send finishes late', async () => {
@@ -507,7 +587,7 @@ describe('Composer', () => {
     });
 
     it('shows that it is sending', async () => {
-        post.mockImplementation(() => {});
+        post.mockImplementation((url, data, options) => options.onStart());
         mountComposer();
         await input().setValue('Hello');
         await wrapper.get('[data-testid="esc-composer-send"]').trigger('click');

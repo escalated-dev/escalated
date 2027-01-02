@@ -1,14 +1,13 @@
 <script>
-// What is unsent on each ticket, per mode, for as long as the page is open:
-// `{ reply: { body, files, saved }, note: { ... }, sending }`.
-const tickets = new Map();
+/**
+ * What was left unsent, by draft key, for as long as the page is open:
+ * `{ reply: { body, files, saved }, note: { ... }, sending }`. `saved` is the
+ * text last seen in storage.
+ */
+export const keptDrafts = new Map();
 
 /** The draft key, or without one the action URLs, tell one ticket from the next. */
 export const ticketKey = ({ draftKey, replyAction, noteAction }) => draftKey || `${replyAction} ${noteAction}`;
-
-export function resetComposerDrafts() {
-    tickets.clear();
-}
 </script>
 
 <script setup>
@@ -53,7 +52,7 @@ const props = defineProps({
     cannedResponses: { type: Array, default: () => [] },
     /** Light agents may only add internal notes. */
     notesOnly: { type: Boolean, default: false },
-    /** Keys the saved draft. */
+    /** Keys the saved draft; must differ per account, agent and ticket. Without it nothing is kept. */
     draftKey: { type: String, default: '' },
     mode: { type: String, default: 'reply' },
     typingEndpoint: { type: String, default: '' },
@@ -74,10 +73,17 @@ const canReply = computed(() => !props.notesOnly && !!props.replyAction);
 const currentMode = ref(canReply.value ? props.mode : 'note');
 const isNote = computed(() => currentMode.value === 'note');
 
-const empty = () => ({ body: '', files: [], saved: false });
-const key = ticketKey(props);
-if (!tickets.has(key)) tickets.set(key, reactive({ reply: empty(), note: empty(), sending: false }));
-const ticket = tickets.get(key);
+const empty = () => ({ body: '', files: [], saved: '' });
+const ticket = keptDrafts.get(props.draftKey) ?? reactive({ reply: empty(), note: empty(), sending: false });
+
+/** Keep the ticket after this box is gone, if anything on it is unfinished. */
+function keep() {
+    if (!props.draftKey) return;
+    const unfinished = [ticket.reply, ticket.note].some((draft) => draft.body || draft.files.length);
+    if (unfinished || ticket.sending) keptDrafts.set(props.draftKey, ticket);
+    else keptDrafts.delete(props.draftKey);
+}
+
 const field = (name) =>
     computed({
         get: () => ticket[currentMode.value][name],
@@ -85,10 +91,26 @@ const field = (name) =>
     });
 const body = field('body');
 const files = field('files');
-const draftSaved = field('saved');
+const saved = field('saved');
+const draftSaved = computed(() => !!saved.value && saved.value === body.value);
+
+// Text still in an input method is not in `body` yet, and belongs to the mode
+// it was started in.
+let composing = false;
+let afterComposing = null;
+
+function onCompositionEnd() {
+    composing = false;
+    afterComposing?.();
+    afterComposing = null;
+}
 
 function setMode(mode, notify = true) {
     if (mode === currentMode.value || (mode === 'reply' && !canReply.value)) return;
+    if (composing) {
+        afterComposing = () => setMode(mode, notify);
+        return;
+    }
     if (draftTimer) saveDraft();
     closeMentions();
     aiUndo.value = null;
@@ -133,8 +155,10 @@ function stored(mode) {
 /** Show the saved draft, unless the box holds text that could not be saved. */
 function loadDraft() {
     if (body.value && !draftSaved.value) return;
-    body.value = stored(currentMode.value);
-    draftSaved.value = !!body.value;
+    const text = stored(currentMode.value);
+    // Changed elsewhere: the files here belong to the old text.
+    if (text !== saved.value) files.value = [];
+    body.value = saved.value = text;
 }
 loadDraft();
 
@@ -143,14 +167,14 @@ let draftTimer = null;
 function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = null;
-    draftSaved.value = false;
     const key = storageKey();
     const target = storage();
     if (!key || !target) return;
     try {
-        if (body.value.trim()) target.setItem(key, body.value);
+        const text = body.value.trim() ? body.value : '';
+        if (text) target.setItem(key, text);
         else target.removeItem(key);
-        draftSaved.value = !!body.value.trim();
+        saved.value = text;
     } catch {
         // storage full or blocked: the text stays in the box
     }
@@ -179,12 +203,17 @@ function removeStored(mode) {
     }
 }
 
-watch([() => props.mode, canReply], ([mode, allowed]) => setMode(allowed ? mode : 'note', false));
+watch([() => props.mode, canReply], ([mode, allowed], [oldMode]) => {
+    // Being allowed to reply does not turn a note in progress into a reply.
+    if (mode === oldMode && isNote.value && (composing || hasContent.value)) return;
+    setMode(allowed ? mode : 'note', false);
+});
 
 let mounted = true;
 onBeforeUnmount(() => {
     mounted = false;
     if (draftTimer) saveDraft();
+    keep();
     window.clearTimeout(typingTimer);
 });
 
@@ -280,7 +309,6 @@ let lastTypingSent = 0;
 function onInput() {
     autosize();
     if (textareaRef.value) onTextChange(textareaRef.value, body.value);
-    draftSaved.value = false;
     clearTimeout(draftTimer);
     draftTimer = setTimeout(saveDraft, 500);
     sendTyping();
@@ -462,13 +490,18 @@ function submit(thenStatus = null) {
     const action = mode === 'note' ? props.noteAction : props.replyAction;
     if (!action) return;
     if (draftTimer) saveDraft();
-    ticket.sending = true;
     const payload = { body: body.value, is_internal_note: mode === 'note', attachments: [...files.value] };
     const draft = ticket[mode];
+    // Older than the text when that could not be saved.
+    const savedText = draft.saved;
     const stillEditing = () => mounted && mode === currentMode.value && body.value === payload.body;
 
     router.post(action, payload, {
         preserveScroll: true,
+        // Not before: a visit that a host prevents never finishes.
+        onStart: () => {
+            ticket.sending = true;
+        },
         onSuccess: (result) => {
             const flash = readFlash(result);
             if (flash.error) {
@@ -483,8 +516,11 @@ function submit(thenStatus = null) {
             const inBox = stillEditing();
             // Take out exactly what was sent. Later text and files stay.
             draft.files = draft.files.filter((file) => !payload.attachments.includes(file));
-            if (draft.body === payload.body) Object.assign(draft, { body: '', saved: false });
-            if (stored(mode) === payload.body) removeStored(mode);
+            if (draft.body === payload.body) draft.body = '';
+            if ([payload.body, savedText].includes(stored(mode))) {
+                removeStored(mode);
+                draft.saved = '';
+            }
             if (inBox) {
                 closeMentions();
                 aiUndo.value = null;
@@ -504,6 +540,7 @@ function submit(thenStatus = null) {
         },
         onFinish: () => {
             ticket.sending = false;
+            if (!mounted) keep();
         },
     });
 }
@@ -715,6 +752,8 @@ const toolButton =
                 @input="onInput"
                 @keydown="onKeydown"
                 @paste="onPaste"
+                @compositionstart="composing = true"
+                @compositionend="onCompositionEnd"
             ></textarea>
             <MentionDropdown
                 ref="mentionDropdownRef"

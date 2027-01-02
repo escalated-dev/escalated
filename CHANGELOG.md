@@ -17,6 +17,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Ticket composer: a sent reply with files is cleared even when the agent left the ticket and came back while it was sending.
 - Ticket composer: files that were sent are taken out of a follow-up written while they were sending.
 - Ticket composer: attached files stay with an unsent draft when the agent opens another ticket and comes back. They are not kept after a page reload.
+- Ticket composer: saved drafts belong to one account and agent, also in a shared browser. Drafts saved by earlier versions are not shown.
+- Ticket composer: a note in progress stays a note when the agent is allowed to reply meanwhile, also while an input method is open.
 
 ## [0.12.16] - 2026-12-30
 

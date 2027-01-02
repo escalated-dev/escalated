@@ -1403,7 +1403,9 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                             :status-action="notesOnly ? '' : routes.status || ''"
                             :canned-responses="cannedResponses"
                             :notes-only="notesOnly"
-                            :draft-key="ticket.reference"
+                            :draft-key="
+                                [channelPrefix, currentUserId, ticket.reference ?? ticket.id].filter(Boolean).join(':')
+                            "
                             :recipient="{
                                 name: ticket.requester?.name || ticket.requester_name || '',
                                 email: ticket.requester?.email || ticket.requester_email || '',
