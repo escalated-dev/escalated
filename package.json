@@ -47,7 +47,8 @@
     },
     "dependencies": {
         "@escalated-dev/locale": "^0.1.8",
-        "dompurify": "^3.5.2"
+        "dompurify": "^3.5.2",
+        "uqr": "^0.1.3"
     },
     "scripts": {
         "test": "vitest run",

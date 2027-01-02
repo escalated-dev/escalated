@@ -1,5 +1,6 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import QrCode from './QrCode.vue';
 import TotpInput from './TotpInput.vue';
 
 const props = defineProps({
@@ -14,6 +15,9 @@ const emit = defineEmits(['confirm', 'cancel']);
 const step = ref(1);
 const code = ref('');
 const incomplete = ref('');
+
+// The key an authenticator app asks for when the code cannot be scanned.
+const setupKey = computed(() => new window.URLSearchParams(props.qrUri.split('?')[1] ?? '').get('secret') ?? '');
 
 watch(
     () => props.error,
@@ -43,8 +47,20 @@ function confirmCode() {
                 Scan the code below with your authenticator app (Google Authenticator, Authy, etc.), or manually enter
                 the setup key.
             </p>
+            <QrCode
+                v-if="qrUri"
+                :value="qrUri"
+                label="QR code for your authenticator app"
+                class="mb-4 h-48 w-48 rounded-lg"
+            />
             <div class="rounded-lg border border-white/[0.06] bg-neutral-950 p-4">
-                <p class="mb-2 text-xs font-medium text-neutral-500">Setup URI (enter manually if needed):</p>
+                <template v-if="setupKey">
+                    <p class="mb-2 text-xs font-medium text-neutral-500">Setup key (enter manually if needed):</p>
+                    <code class="mb-4 block break-all text-xs text-cyan-400" data-testid="esc-setup-key">{{
+                        setupKey
+                    }}</code>
+                </template>
+                <p class="mb-2 text-xs font-medium text-neutral-500">Setup URI:</p>
                 <code class="block break-all text-xs text-cyan-400">{{ qrUri }}</code>
             </div>
             <button
@@ -63,6 +79,7 @@ function confirmCode() {
                 Enter the 6-digit code from your authenticator app to confirm setup.
             </p>
             <fieldset :disabled="busy">
+                <legend class="sr-only">Authentication code</legend>
                 <TotpInput v-model="code" @complete="onCodeComplete" />
             </fieldset>
             <p v-if="incomplete || error" role="alert" class="mt-2 text-sm text-rose-400">

@@ -16,6 +16,7 @@ const selectedRating = ref(props.existingRating?.rating || 0);
 const comment = ref(props.existingRating?.comment || '');
 const processing = ref(false);
 const submitted = ref(false);
+const error = ref('');
 
 const isReadOnly = computed(() => !!props.existingRating);
 
@@ -44,6 +45,7 @@ function leaveStars() {
 function submit() {
     if (!selectedRating.value || processing.value || isReadOnly.value) return;
     processing.value = true;
+    error.value = '';
     router.post(
         props.action,
         {
@@ -54,6 +56,9 @@ function submit() {
             preserveScroll: true,
             onSuccess: () => {
                 submitted.value = true;
+            },
+            onError: (errors) => {
+                error.value = Object.values(errors)[0] || 'Your rating could not be saved. Please try again.';
             },
             onFinish: () => {
                 processing.value = false;
@@ -79,6 +84,8 @@ function submit() {
             <button
                 v-for="star in 5"
                 :key="star"
+                type="button"
+                :aria-pressed="star === selectedRating ? 'true' : 'false'"
                 :disabled="isReadOnly"
                 :aria-label="'Rate ' + star + ' star' + (star !== 1 ? 's' : '')"
                 :class="['transition-transform', !isReadOnly && 'hover:scale-110', isReadOnly && 'cursor-default']"
@@ -129,6 +136,7 @@ function submit() {
         <div v-if="!isReadOnly" class="mt-4">
             <textarea
                 v-model="comment"
+                aria-label="Additional feedback"
                 rows="3"
                 placeholder="Any additional feedback? (optional)"
                 :class="[
@@ -175,6 +183,9 @@ function submit() {
             >
                 Submit Rating
             </button>
+            <p v-if="error" role="alert" :class="['mt-2 text-sm', escDark ? 'text-rose-400' : 'text-red-600']">
+                {{ error }}
+            </p>
         </div>
     </div>
 </template>

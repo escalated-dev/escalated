@@ -43,6 +43,7 @@ const adminBase = computed(() => {
 
 const showCreate = ref(false);
 const copiedToken = ref(null);
+const copyFailed = ref(false);
 
 const form = useForm({
     name: '',
@@ -68,14 +69,19 @@ function revokeToken(id) {
     useForm({}).delete(`${adminBase.value}/api-tokens/${id}`, { preserveScroll: true });
 }
 
-function copyToken() {
-    if (copiedToken.value) {
-        navigator.clipboard.writeText(copiedToken.value);
+async function copyToken() {
+    copyFailed.value = false;
+    try {
+        await navigator.clipboard.writeText(copiedToken.value);
+    } catch {
+        // No clipboard (it needs HTTPS), or the browser refused.
+        copyFailed.value = true;
     }
 }
 
 function dismissToken() {
     copiedToken.value = null;
+    copyFailed.value = false;
 }
 
 function toggleAbility(ability) {
@@ -176,6 +182,9 @@ function formatDate(iso) {
                         Dismiss
                     </button>
                 </div>
+                <p v-if="copyFailed" role="alert" class="mt-2 text-sm text-red-500">
+                    Could not copy the token. Select and copy it above.
+                </p>
             </div>
 
             <!-- Create form -->

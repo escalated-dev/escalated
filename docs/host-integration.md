@@ -137,7 +137,10 @@ slot and a default slot:
 </template>
 ```
 
-When no layout is provided, Escalated uses its own built-in navigation bar.
+Your layout also shows the backend's messages, such as "Ticket created.", from
+`page.props.flash` (`success`, `error`).
+
+When no layout is provided, Escalated uses its own built-in navigation bar and shows these messages itself.
 
 To render the admin (and optionally the agent workspace) inside your layout as
 well, list those sections in `layoutScope`. Admin pages then render without

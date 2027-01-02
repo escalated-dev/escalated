@@ -13,6 +13,8 @@ import { usePermissions } from '../composables/usePermissions';
 import { useI18n } from '../composables/useI18n';
 import { watchScrollAffordance } from '../utils/scrollAffordance';
 import AgentShell from './AgentShell.vue';
+import AgentToasts from './AgentToasts.vue';
+import { useFlashToasts } from '../composables/useFlashToasts';
 import { escalatedNavIcons } from '../utils/adminNavIcons';
 import { startFrameBridge } from '../embed/frameBridge';
 import { applyPanelTheme, installPanelDefaults } from '../plugin';
@@ -66,6 +68,15 @@ const adminHostLayout = computed(() => {
 });
 const agentHostLayout = computed(() => (inLayoutScope('agent') ? hostLayout : null));
 const customerHostLayout = computed(() => (inLayoutScope('customer') ? hostLayout : null));
+
+// The agent shell shows flash messages itself, and a host layout shows them its
+// own way. Everywhere else nothing would, so this layout does.
+const showsFlash = computed(() => {
+    if (adminEmbedded.value) return !adminHostLayout.value;
+    if (isAdminSection.value) return true;
+    return !isAgentSection.value && !customerHostLayout.value;
+});
+useFlashToasts(() => showsFlash.value);
 
 const showPoweredBy = computed(() => page.props.escalated?.show_powered_by !== false);
 const kbEnabled = computed(() => page.props.escalated?.knowledge_base_enabled !== false);
@@ -374,6 +385,7 @@ onBeforeUnmount(() => {
         <main ref="contentRoot" role="main" class="min-w-0 p-4 sm:p-6">
             <slot />
         </main>
+        <AgentToasts />
     </div>
 
     <!-- MODE 1: Admin — sidebar layout; the sidebar folds into a drawer below lg -->
@@ -590,6 +602,7 @@ onBeforeUnmount(() => {
                 <slot />
             </main>
         </div>
+        <AgentToasts />
     </div>
 
     <!-- MODE 2a: Agent workspace inside the host layout (opt-in: layoutScope 'agent') -->
@@ -685,6 +698,7 @@ onBeforeUnmount(() => {
                 Powered by Escalated
             </a>
         </footer>
+        <AgentToasts />
     </div>
 </template>
 
