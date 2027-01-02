@@ -315,6 +315,72 @@ describe('Composer', () => {
         }
     });
 
+    it('keeps the files of a draft aside while the backend takes none', async () => {
+        const list = () => wrapper.find('[data-testid="esc-composer-files"]');
+        mountComposer();
+        await input().setValue('Just text');
+        await input().trigger('paste', { clipboardData: { files: [new window.File(['x'], 'trace.log')] } });
+        await wrapper.setProps({ attachmentsEnabled: false });
+        expect(list().exists()).toBe(false);
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        expect(post.mock.calls[0][1]).not.toHaveProperty('attachments');
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('');
+        expect(wrapper.find('[data-testid="esc-composer-discard"]').exists()).toBe(false);
+        await wrapper.setProps({ attachmentsEnabled: true });
+        expect(list().text()).toContain('trace.log');
+    });
+
+    it('takes no files when the backend stores none', async () => {
+        mountComposer({ attachmentsEnabled: false });
+        expect(wrapper.find('input[type="file"]').exists()).toBe(false);
+        expect(wrapper.find('[aria-label="Attach files"]').exists()).toBe(false);
+        const files = [new window.File(['x'], 'trace.log')];
+        const send = (type, data) => {
+            const event = Object.assign(new window.Event(type, { bubbles: true, cancelable: true }), data);
+            input().element.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        // The browser must not open a dropped file in place of the page.
+        expect(send('dragover', { dataTransfer: { types: ['Files'] } })).toBe(true);
+        await nextTick();
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-dragging')).toBeUndefined();
+        expect(send('drop', { dataTransfer: { types: ['Files'], files } })).toBe(true);
+        // Spreadsheet cells come as text and a picture: the browser still pastes the text.
+        expect(send('paste', { clipboardData: { files } })).toBe(false);
+        await input().setValue('Just text');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        expect(post.mock.calls[0][1]).toEqual({ body: 'Just text', is_internal_note: false });
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('');
+    });
+
+    it('keeps text from an open input method when the box closes', async () => {
+        mountComposer();
+        await input().trigger('compositionstart');
+        input().element.value = 'こんにちは';
+        wrapper.unmount();
+        expect(window.localStorage.getItem('escalated-draft:ESC-1:reply')).toBe('こんにちは');
+        keptDrafts.clear();
+        mountComposer();
+        expect(input().element.value).toBe('こんにちは');
+    });
+
+    it('switches mode when an input method finishes with a change event', async () => {
+        mountComposer({ mode: 'note' });
+        await input().trigger('compositionstart');
+        input().element.value = 'Internal';
+        await wrapper.setProps({ mode: 'reply' });
+        await input().trigger('change');
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-mode')).toBe('reply');
+        expect(input().element.value).toBe('');
+        await wrapper.get('[data-testid="esc-composer-note-tab"]').trigger('click');
+        expect(input().element.value).toBe('Internal');
+    });
+
     it('keeps a note in progress a note when replies become allowed', async () => {
         mountComposer({ notesOnly: true });
         await input().setValue('Internal');

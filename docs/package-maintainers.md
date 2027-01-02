@@ -8,7 +8,8 @@ form requests an email code before posting a ticket; a separate form verifies
 email to find existing tickets by tracking/ticket reference and renew private
 links. `Guest/Show` displays `ticket.guest_access_expires_at` when supplied.
 
-`Customer/Create`, `Customer/Show`, `Guest/Create` and `Admin/Tickets/Show` accept an optional
+`Customer/Create`, `Customer/Show`, `Guest/Create`, `Admin/Tickets/Show` and
+`Agent/TicketShow` accept an optional
 `attachmentsEnabled` prop, `true` by default. Send `false` when your backend does
 not store files from these forms: the file field is not shown and the request
 carries no `attachments`.
@@ -84,13 +85,13 @@ npm install @escalated-dev/escalated
 
 ```js
 // Import the plugin
-import { EscalatedPlugin } from '@escalated-dev/escalated'
+import { EscalatedPlugin } from '@escalated-dev/escalated';
 
 // Import individual components
-import { StatusBadge, SlaTimer } from '@escalated-dev/escalated'
+import { StatusBadge, SlaTimer } from '@escalated-dev/escalated';
 
 // Or reference pages directly for Inertia resolution
-import CustomerIndex from '@escalated-dev/escalated/pages/Customer/Index.vue'
+import CustomerIndex from '@escalated-dev/escalated/pages/Customer/Index.vue';
 ```
 
 Peer dependencies: `vue` ^3.3.0, `@inertiajs/vue3` ^1.0.0 || ^2.0.0 || ^3.0.0

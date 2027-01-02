@@ -375,6 +375,19 @@ describe('notification feed', () => {
         expect(feed.unreadCount.value).toBe(3);
     });
 
+    it('counts a broadcast only once that came after its row and then moved off the page', async () => {
+        add(1, 2, 3);
+        await open();
+        feed.receive({ id: 1, read_at: null });
+        add(4);
+        feed.markRead(feed.items.value[0]);
+        await settle();
+        expect(ids(feed.items.value)).toEqual([4, 3, 2]);
+        feed.receive({ id: 1, read_at: null });
+        expect(ids(feed.items.value)).toEqual([4, 3, 2]);
+        expect(feed.unreadCount.value).toBe(3);
+    });
+
     it('posts one read for a notification that is clicked twice', async () => {
         add(1, 2);
         await open();

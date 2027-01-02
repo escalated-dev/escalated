@@ -40,6 +40,8 @@ const props = defineProps({
      * or null while it is off. Without it no AI action is shown.
      */
     ai: { type: Object, default: null },
+    /** Optional. False when the backend stores no files: the composer then offers and sends none. */
+    attachmentsEnabled: { type: Boolean, default: true },
 });
 // "#ESC-1042 Unable to export": the page heading and the browser tab.
 const pageTitle = computed(() => ticketPageTitle(props.ticket));
@@ -634,6 +636,7 @@ onUnmounted(() => {
                         :knowledge-base-url="
                             page.props.escalated?.knowledge_base_enabled === false ? '' : `${prefix}/kb`
                         "
+                        :attachments-enabled="attachmentsEnabled"
                         :chat="chat"
                         @chat-send="onChatSend"
                         @end-chat="onEndChat"

@@ -54,6 +54,8 @@ const props = defineProps({
     notesOnly: { type: Boolean, default: false },
     /** Keys the saved draft; must differ per account, agent and ticket. Without it nothing is kept. */
     draftKey: { type: String, default: '' },
+    /** False when the backend stores no files: none are offered, taken or sent. */
+    attachmentsEnabled: { type: Boolean, default: true },
     mode: { type: String, default: 'reply' },
     typingEndpoint: { type: String, default: '' },
     /** `{ name, email }`: who a public reply goes to. */
@@ -91,11 +93,13 @@ const field = (name) =>
     });
 const body = field('body');
 const files = field('files');
+// Files already in a draft wait, unseen, while the backend takes none.
+const usableFiles = computed(() => (props.attachmentsEnabled ? files.value : []));
 const saved = field('saved');
 const draftSaved = computed(() => !!saved.value && saved.value === body.value);
 
 // Text still in an input method is not in `body` yet, and belongs to the mode
-// it was started in.
+// it was started in. Some input methods finish with a change event only.
 let composing = false;
 let afterComposing = null;
 
@@ -217,7 +221,8 @@ watch([() => props.mode, canReply], ([mode, allowed], [oldMode]) => {
 let mounted = true;
 onBeforeUnmount(() => {
     mounted = false;
-    if (draftTimer) saveDraft();
+    if (composing) body.value = textareaRef.value.value;
+    if (draftTimer || composing) saveDraft();
     keep();
     window.clearTimeout(typingTimer);
 });
@@ -233,7 +238,7 @@ const rewriteOpen = ref(false);
 const translateOpen = ref(false);
 const focused = ref(false);
 const dragging = ref(false);
-const hasContent = computed(() => !!body.value.trim() || files.value.length > 0);
+const hasContent = computed(() => !!body.value.trim() || usableFiles.value.length > 0);
 const expanded = computed(
     () =>
         focused.value ||
@@ -266,7 +271,7 @@ function autosize() {
 
 function addFiles(list) {
     const added = Array.from(list || []).filter((file) => file && typeof file.name === 'string');
-    if (added.length) files.value = [...files.value, ...added];
+    if (added.length && props.attachmentsEnabled) files.value = [...files.value, ...added];
     return added.length > 0;
 }
 
@@ -277,7 +282,7 @@ function isFileDrag(event) {
 function onDragOver(event) {
     if (!isFileDrag(event)) return;
     event.preventDefault();
-    dragging.value = true;
+    dragging.value = props.attachmentsEnabled;
 }
 
 function onDragLeave(event) {
@@ -292,7 +297,8 @@ function onDrop(event) {
 }
 
 function onPaste(event) {
-    if (addFiles(event.clipboardData?.files)) event.preventDefault();
+    // Without attachments the browser still pastes any text that came with the files.
+    if (addFiles(event.clipboardData?.files) && props.attachmentsEnabled) event.preventDefault();
 }
 const fileInputRef = ref(null);
 const submitting = computed(() => ticket.sending);
@@ -495,7 +501,9 @@ function submit(thenStatus = null) {
     const action = mode === 'note' ? props.noteAction : props.replyAction;
     if (!action) return;
     if (draftTimer) saveDraft();
-    const payload = { body: body.value, is_internal_note: mode === 'note', attachments: [...files.value] };
+    const payload = { body: body.value, is_internal_note: mode === 'note' };
+    const sentFiles = [...usableFiles.value];
+    if (props.attachmentsEnabled) payload.attachments = sentFiles;
     const draft = ticket[mode];
     // Older than the text when that could not be saved.
     const savedText = draft.saved;
@@ -520,7 +528,7 @@ function submit(thenStatus = null) {
             }
             const inBox = stillEditing();
             // Take out exactly what was sent. Later text and files stay.
-            draft.files = draft.files.filter((file) => !payload.attachments.includes(file));
+            draft.files = draft.files.filter((file) => !sentFiles.includes(file));
             if (draft.body === payload.body) draft.body = '';
             if ([payload.body, savedText].includes(stored(mode))) {
                 removeStored(mode);
@@ -759,6 +767,7 @@ const toolButton =
                 @paste="onPaste"
                 @compositionstart="composing = true"
                 @compositionend="onCompositionEnd"
+                @change="onCompositionEnd"
             ></textarea>
             <MentionDropdown
                 ref="mentionDropdownRef"
@@ -829,9 +838,9 @@ const toolButton =
         </p>
 
         <!-- Attachments -->
-        <ul v-if="files.length" class="flex flex-wrap gap-1.5 px-3 pb-2" data-testid="esc-composer-files">
+        <ul v-if="usableFiles.length" class="flex flex-wrap gap-1.5 px-3 pb-2" data-testid="esc-composer-files">
             <li
-                v-for="(file, index) in files"
+                v-for="(file, index) in usableFiles"
                 :key="`${file.name}-${index}`"
                 class="flex items-center gap-1.5 rounded-[var(--esc-radius,6px)] border border-[var(--esc-panel-border)] py-0.5 pl-2 pr-1 text-[12px] text-[var(--esc-panel-text-secondary)]"
             >
@@ -852,6 +861,7 @@ const toolButton =
         <!-- Toolbar: shown once the composer is in use -->
         <div v-show="expanded" class="flex items-center gap-0.5 px-2 pb-2" data-testid="esc-composer-toolbar">
             <input
+                v-if="attachmentsEnabled"
                 ref="fileInputRef"
                 type="file"
                 multiple
@@ -861,6 +871,7 @@ const toolButton =
                 @change="onFiles"
             />
             <button
+                v-if="attachmentsEnabled"
                 type="button"
                 :class="toolButton"
                 :aria-label="t('agent_panel.composer.attach')"

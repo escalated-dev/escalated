@@ -170,9 +170,10 @@ async function markAllRead() {
 
 /** A notification broadcast on the agent's channel. */
 function receive(item) {
-    if (!item || item.id == null || recent.has(item.id) || rows.value.some((row) => row.id === item.id)) return;
+    if (!item || item.id == null || recent.has(item.id)) return;
     recent.add(item.id);
     if (recent.size > MAX_RECENT) recent.delete(recent.values().next().value);
+    if (rows.value.some((row) => row.id === item.id)) return;
     // Before the feed is opened only the count is needed.
     if (page.value && (!unreadOnly.value || !item.read_at)) rows.value = [item, ...rows.value];
     if (!item.read_at) count.value++;

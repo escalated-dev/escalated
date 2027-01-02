@@ -70,6 +70,8 @@ const props = defineProps({
     chat: { type: Object, default: () => ({ active: false }) },
     /** Where the knowledge base lives; empty when it is off. */
     knowledgeBaseUrl: { type: String, default: '' },
+    /** False when the backend stores no files from the reply and note forms. */
+    attachmentsEnabled: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['chat-send', 'end-chat', 'mark-unread']);
@@ -225,7 +227,7 @@ const canAssign = computed(() => !props.notesOnly && !!props.routes.assign);
 const composerKey = computed(() =>
     [props.channelPrefix, props.currentUserId, props.ticket.reference ?? props.ticket.id].join(':'),
 );
-const draftKey = computed(() => (props.currentUserId ? composerKey.value : ''));
+const draftKey = computed(() => ((props.currentUserId ?? '') !== '' ? composerKey.value : ''));
 const canAssignToMe = computed(() => canAssign.value && props.currentUserId != null && !assignedToMe.value);
 // A live chat can go to any agent the ticket can be assigned to but the one
 // running it.
@@ -1412,6 +1414,7 @@ const ghostControl = `flex h-7 items-center gap-1.5 rounded-[var(--esc-radius,6p
                             :canned-responses="cannedResponses"
                             :notes-only="notesOnly"
                             :draft-key="draftKey"
+                            :attachments-enabled="attachmentsEnabled"
                             :recipient="{
                                 name: ticket.requester?.name || ticket.requester_name || '',
                                 email: ticket.requester?.email || ticket.requester_email || '',

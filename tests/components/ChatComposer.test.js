@@ -219,33 +219,36 @@ describe('ChatComposer', () => {
         wrapper.unmount();
     });
 
-    it.each(['mode', 'composition'])('does not put a refused reply into a note in progress (%s)', async (state) => {
-        let refuse;
-        const wrapper = mountComposer({
-            allowNotes: true,
-            onSend: (_, waitUntil) => waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
-        });
-        const input = wrapper.get('textarea');
-        await input.setValue('Public reply');
-        await input.trigger('keydown', { key: 'Enter' });
-        if (state === 'mode') await wrapper.get('[aria-label="Internal note"]').trigger('click');
-        else await input.trigger('compositionstart');
-        refuse(new Error('refused'));
-        await flushPromises();
-        expect(input.element.value).toBe('');
-        expect(wrapper.get('[role="alert"]').text()).toContain('Public reply');
+    it.each(['mode', 'composition', 'change'])(
+        'does not put a refused reply into a note in progress (%s)',
+        async (state) => {
+            let refuse;
+            const wrapper = mountComposer({
+                allowNotes: true,
+                onSend: (_, waitUntil) => waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
+            });
+            const input = wrapper.get('textarea');
+            await input.setValue('Public reply');
+            await input.trigger('keydown', { key: 'Enter' });
+            if (state === 'mode') await wrapper.get('[aria-label="Internal note"]').trigger('click');
+            else await input.trigger('compositionstart');
+            refuse(new Error('refused'));
+            await flushPromises();
+            expect(input.element.value).toBe('');
+            expect(wrapper.get('[role="alert"]').text()).toContain('Public reply');
 
-        if (state === 'mode') {
-            expect(input.attributes('placeholder')).toBe('Write an internal note...');
-            await wrapper.findAll('button')[0].trigger('click');
-        } else {
-            // Nothing was committed, so the box is free again.
-            await input.trigger('compositionend');
-        }
-        await flushPromises();
-        expect(input.element.value).toBe('Public reply');
-        wrapper.unmount();
-    });
+            if (state === 'mode') {
+                expect(input.attributes('placeholder')).toBe('Write an internal note...');
+                await wrapper.findAll('button')[0].trigger('click');
+            } else {
+                // Nothing was committed, so the box is free again.
+                await input.trigger(state === 'change' ? 'change' : 'compositionend');
+            }
+            await flushPromises();
+            expect(input.element.value).toBe('Public reply');
+            wrapper.unmount();
+        },
+    );
 
     it('keeps input that is committed late with its own chat and mode', async () => {
         const wrapper = mountComposer({ sessionId: 1, allowNotes: true });
