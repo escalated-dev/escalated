@@ -36,4 +36,4 @@ jobs:
       # configured for each of the two packages on npmjs.com — no NPM_TOKEN required.
       - run: npm install -g npm@latest
       - run: npm ci
-      - run: node scripts/publish-names.mjs --provenance --access public
+      - run: npm run publish:names -- --provenance --access public

@@ -1,6 +1,6 @@
 // Publishes one build of the package under each of its names.
 //
-//   node scripts/publish-names.mjs [npm publish options]
+//   npm run publish:names -- [npm publish options]
 //
 // npm cannot point one name at another, so each name is a package of its own.
 // The files are packed once and only the name differs. A name that already has
@@ -12,12 +12,13 @@ import { join } from 'node:path';
 
 export const names = ['@escalated-dev/escalated', 'escalated'];
 
-const shell = process.platform === 'win32';
-const npm = (args, options) => execFileSync('npm', args, { encoding: 'utf8', shell, ...options });
+const options = process.argv.slice(2);
+const npm = (args, how) =>
+    execFileSync(process.execPath, [process.env.npm_execpath, ...args], { encoding: 'utf8', ...how });
 
 function published(name, version) {
     try {
-        return npm(['view', `${name}@${version}`, 'version'], { stdio: 'pipe' }).trim() === version;
+        return npm(['view', `${name}@${version}`, 'version', ...options], { stdio: 'pipe' }).trim() === version;
     } catch (error) {
         if (String(error.stderr).includes('E404')) return false;
         throw error;
@@ -39,7 +40,7 @@ try {
         }
         writeFileSync(manifest, JSON.stringify({ ...contents, name }, null, 2) + '\n');
         // The widget is built already, and the build tools are not in the package.
-        npm(['publish', './package', '--ignore-scripts', ...process.argv.slice(2)], { cwd: dir, stdio: 'inherit' });
+        npm(['publish', './package', '--ignore-scripts', ...options], { cwd: dir, stdio: 'inherit' });
     }
 } finally {
     rmSync(dir, { recursive: true, force: true });
