@@ -5,7 +5,7 @@ import GuestEmailCode from '../../components/GuestEmailCode.vue';
 import { useGuestVerification } from '../../composables/useGuestVerification';
 import { guestRequest } from '../../utils/guestRequests';
 import { useForm, usePage, Link } from '@inertiajs/vue3';
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 const props = defineProps({
     departments: Array,
@@ -24,6 +24,12 @@ const form = useForm({
     attachments: [],
     verification_id: '',
     verification_code: '',
+});
+
+// Refusals come for the list (`attachments`) or for one file (`attachments.0`).
+const attachmentError = computed(() => {
+    const key = Object.keys(form.errors).find((name) => name === 'attachments' || name.startsWith('attachments.'));
+    return key ? form.errors[key] : '';
 });
 
 const page = usePage();
@@ -101,65 +107,87 @@ async function findTickets() {
             <form class="space-y-5 rounded-lg border border-gray-200 bg-white p-6" @submit.prevent="submit">
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Your Name</label>
+                        <label for="guest-ticket-name" class="block text-sm font-medium text-gray-700">Your Name</label>
                         <input
+                            id="guest-ticket-name"
                             v-model="form.guest_name"
                             type="text"
                             required
                             class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                         />
-                        <div v-if="form.errors.guest_name" class="mt-1 text-sm text-red-600">
+                        <div v-if="form.errors.guest_name" role="alert" class="mt-1 text-sm text-red-600">
                             {{ form.errors.guest_name }}
                         </div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Email Address</label>
+                        <label for="guest-ticket-email" class="block text-sm font-medium text-gray-700"
+                            >Email Address</label
+                        >
                         <input
+                            id="guest-ticket-email"
                             v-model="form.guest_email"
                             type="email"
                             required
                             class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                         />
-                        <div v-if="form.errors.guest_email" class="mt-1 text-sm text-red-600">
+                        <div v-if="form.errors.guest_email" role="alert" class="mt-1 text-sm text-red-600">
                             {{ form.errors.guest_email }}
                         </div>
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Subject</label>
+                    <label for="guest-ticket-subject" class="block text-sm font-medium text-gray-700">Subject</label>
                     <input
+                        id="guest-ticket-subject"
                         v-model="form.subject"
                         type="text"
                         required
                         class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     />
-                    <div v-if="form.errors.subject" class="mt-1 text-sm text-red-600">{{ form.errors.subject }}</div>
+                    <div v-if="form.errors.subject" role="alert" class="mt-1 text-sm text-red-600">
+                        {{ form.errors.subject }}
+                    </div>
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Description</label>
+                    <label for="guest-ticket-description" class="block text-sm font-medium text-gray-700"
+                        >Description</label
+                    >
                     <textarea
+                        id="guest-ticket-description"
                         v-model="form.description"
                         rows="6"
                         required
                         class="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     ></textarea>
-                    <div v-if="form.errors.description" class="mt-1 text-sm text-red-600">
+                    <div v-if="form.errors.description" role="alert" class="mt-1 text-sm text-red-600">
                         {{ form.errors.description }}
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Priority</label>
-                        <select v-model="form.priority" class="mt-1 w-full rounded-lg border-gray-300 shadow-sm">
+                        <label for="guest-ticket-priority" class="block text-sm font-medium text-gray-700"
+                            >Priority</label
+                        >
+                        <select
+                            id="guest-ticket-priority"
+                            v-model="form.priority"
+                            class="mt-1 w-full rounded-lg border-gray-300 shadow-sm"
+                        >
                             <option v-for="p in priorities" :key="p" :value="p" class="capitalize">{{ p }}</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Department</label>
-                        <select v-model="form.department_id" class="mt-1 w-full rounded-lg border-gray-300 shadow-sm">
+                        <label for="guest-ticket-department" class="block text-sm font-medium text-gray-700"
+                            >Department</label
+                        >
+                        <select
+                            id="guest-ticket-department"
+                            v-model="form.department_id"
+                            class="mt-1 w-full rounded-lg border-gray-300 shadow-sm"
+                        >
                             <option value="">General</option>
                             <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                         </select>
@@ -167,8 +195,11 @@ async function findTickets() {
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Attachments</label>
+                    <span class="block text-sm font-medium text-gray-700 mb-1">Attachments</span>
                     <FileDropzone v-model="form.attachments" />
+                    <div v-if="attachmentError" role="alert" class="mt-1 text-sm text-red-600">
+                        {{ attachmentError }}
+                    </div>
                 </div>
 
                 <GuestEmailCode

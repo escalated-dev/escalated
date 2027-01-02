@@ -1,6 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 /**
  * The refusal and not-found screen.
@@ -23,6 +23,15 @@ const props = defineProps({
     // page is reached without a layout to resolve one.
     home: { type: String, default: '' },
 });
+
+// Without one there is no address to link to, but the browser knows the page
+// the viewer came from. Read after mounting: the server has no history.
+const canGoBack = ref(false);
+onMounted(() => (canGoBack.value = window.history.length > 1));
+
+function goBack() {
+    window.history.back();
+}
 
 const code = computed(() => String(props.status));
 
@@ -64,6 +73,14 @@ const explanation = computed(
             >
                 Back to the panel
             </Link>
+            <button
+                v-else-if="canGoBack"
+                type="button"
+                class="mt-6 inline-block rounded-lg border border-[var(--esc-panel-border)] px-4 py-2 text-sm text-[var(--esc-panel-text-tertiary)] transition-colors hover:bg-[var(--esc-panel-hover)] hover:text-[var(--esc-panel-text-secondary)]"
+                @click="goBack"
+            >
+                Go back
+            </button>
         </div>
     </div>
 </template>

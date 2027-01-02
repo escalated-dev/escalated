@@ -12,6 +12,18 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 - Ticket tags: Enter in the tag filter picks the first match only after something was typed.
 - Ticket tags: Enter on a tag in the list switches that tag instead of opening a ticket.
+- Setting up two-factor shows a QR code to scan and the key to type. Before, it only showed the setup address as text. The code is drawn in the browser by `uqr`, a new dependency without dependencies of its own.
+- Screen readers name each box of the two-factor code and read out a refused code on the sign-in page.
+- The error page (403, 404, 429 and others) has a "Go back" button when the backend sends no `home` address. Before, there was no way off the page.
+- Success and error messages from the backend show on admin, customer and guest pages. Before, only the agent panel showed them. Inside your own Vue layout they are still yours to show, from `page.props.flash`.
+- Files added to a new ticket by a customer or guest are sent with it and listed on the form. Before, they were dropped without a message. A refused file shows the reason.
+- Fields on the customer and guest ticket pages have names that screen readers read out, field errors are announced, and files can be added with the keyboard.
+- A refused reply or rating on a ticket page says why. Before, nothing happened.
+- The import pages have the admin navigation and show messages from the backend, such as expired credentials.
+- A backend message is no longer shown again each time the page refreshes part of its data, such as the inbox counts.
+- The import progress page follows an import again after it is resumed or cancelled, without a reload.
+- An import that could not start can be started again and says why, and the import credential boxes have names that screen readers read out.
+- Copying a guest ticket link or a new API token says when the browser refused, as it does without HTTPS.
 
 ## [0.12.16] - 2026-12-30
 

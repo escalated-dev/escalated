@@ -6,6 +6,13 @@ let wrapper;
 afterEach(() => wrapper?.unmount());
 
 describe('authenticator code entry', () => {
+    it('names each box for screen readers', () => {
+        wrapper = mount(TotpInput);
+        expect(wrapper.findAll('input').map((input) => input.attributes('aria-label'))).toEqual(
+            [1, 2, 3, 4, 5, 6].map((digit) => `Digit ${digit} of 6`),
+        );
+    });
+
     it('emits completion after all six digits are typed', async () => {
         wrapper = mount(TotpInput);
         for (const [index, input] of wrapper.findAll('input').entries()) await input.setValue(String(index + 1));

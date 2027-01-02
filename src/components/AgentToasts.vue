@@ -4,7 +4,7 @@ import { useI18n } from '../composables/useI18n';
 import { useAgentToasts } from '../composables/useAgentToasts';
 import PanelIcon from './PanelIcon.vue';
 
-/** The agent panel's toast stack, bottom right. AgentShell renders it once. */
+/** The toast stack, bottom right. AgentShell and EscalatedLayout each render it once. */
 const { t } = useI18n();
 const { toasts, dismiss } = useAgentToasts();
 const polite = computed(() => toasts.value.filter((item) => item.tone !== 'error'));

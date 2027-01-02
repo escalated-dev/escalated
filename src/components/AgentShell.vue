@@ -6,7 +6,7 @@ import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts';
 import { agentCommands } from '../composables/useAgentCommands';
 import { useAgentStatus } from '../composables/useAgentStatus';
 import { toast } from '../composables/useAgentToasts';
-import { readFlash } from '../utils/flash';
+import { useFlashToasts } from '../composables/useFlashToasts';
 import { watchScrollAffordance } from '../utils/scrollAffordance';
 import {
     activeQueueKey,
@@ -358,16 +358,7 @@ onBeforeUnmount(() => {
 });
 
 // --- Flash messages ------------------------------------------------------------
-// Each Inertia visit brings a new props object; a flash on it becomes a toast.
-watch(
-    () => [page.props, page.flash],
-    () => {
-        const flash = readFlash(page);
-        if (flash.success || flash.message) toast(flash.success || flash.message, 'success');
-        if (flash.error) toast(flash.error, 'error');
-    },
-    { immediate: true },
-);
+useFlashToasts();
 
 function navItemClass(active) {
     return [

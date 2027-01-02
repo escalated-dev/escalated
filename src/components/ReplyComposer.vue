@@ -25,6 +25,7 @@ const body = ref('');
 const isNote = ref(false);
 const files = ref([]);
 const submitting = ref(false);
+const error = ref('');
 const textareaRef = ref(null);
 const mentionDropdownRef = ref(null);
 
@@ -106,6 +107,7 @@ function removeFile(index) {
 function submit() {
     if (!body.value.trim() || submitting.value) return;
     submitting.value = true;
+    error.value = '';
     window.clearTimeout(typingTimer);
     lastTypingSent = 0;
 
@@ -123,6 +125,9 @@ function submit() {
             body.value = '';
             files.value = [];
             isNote.value = false;
+        },
+        onError: (errors) => {
+            error.value = Object.values(errors)[0] || 'The reply could not be sent. Please try again.';
         },
         onFinish: () => {
             submitting.value = false;
@@ -209,6 +214,8 @@ const buttonLabel = computed(() => {
                 </button>
             </div>
         </div>
+
+        <p v-if="error" role="alert" class="mt-2 text-sm text-rose-400">{{ error }}</p>
 
         <div class="mt-3 flex items-center justify-between">
             <div v-if="cannedResponses.length">
@@ -305,6 +312,8 @@ const buttonLabel = computed(() => {
                 </button>
             </div>
         </div>
+
+        <p v-if="error" role="alert" class="mt-2 text-sm text-red-600">{{ error }}</p>
 
         <div class="mt-3 flex items-center justify-between">
             <div v-if="cannedResponses.length">

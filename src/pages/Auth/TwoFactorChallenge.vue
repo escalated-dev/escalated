@@ -92,7 +92,11 @@ function toggleMode() {
                     <p class="mt-1 text-xs text-[var(--esc-panel-text-muted)]">Each recovery code works once.</p>
                 </div>
 
-                <p v-if="error || form.errors.code || form.errors.recovery_code" class="mt-2 text-xs text-red-400">
+                <p
+                    v-if="error || form.errors.code || form.errors.recovery_code"
+                    role="alert"
+                    class="mt-2 text-xs text-red-400"
+                >
                     {{ error || form.errors.code || form.errors.recovery_code }}
                 </p>
 
