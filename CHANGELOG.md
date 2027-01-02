@@ -10,16 +10,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ### Fixed
 
-- Live chat: the box is cleared as soon as a message is sent, so text typed meanwhile is not added to it. A refused message comes back once the box is free.
-- Live chat: a message that could not be sent is reported after the agent has opened another chat or page.
-- Live chat: text left unsent is kept with its own chat while the agent switches between chats and pages, also when an input method is still open.
-- Live chat: unsent and refused text also stays with its own ticket when a chat has no session id.
-- Live chat: a refused reply is not put in the box while an internal note is being started or an input method is open.
-- Live chat: a refused message also comes back when the agent empties the box.
-- Live chat: a refused message comes back while a newer one is still being sent, and its warning goes away when it is emptied out of the box.
-- Live chat: long refused messages scroll in their own box instead of pushing the input off the screen.
-- Live chat: unsent text is kept apart per account and agent. A note or files wait when the chat does not allow them.
-- Live chat: a message that came back on the channel is not offered again when its request fails afterwards.
+- Ticket tags: Enter in the tag filter picks the first match only after something was typed.
+- Ticket tags: Enter on a tag in the list switches that tag instead of opening a ticket.
 
 ## [0.12.16] - 2026-12-30
 
