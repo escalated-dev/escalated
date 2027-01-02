@@ -332,7 +332,7 @@ const guides = {
         'config/routes/escalated.yaml',
         'doctrine:migrations:migrate',
     ],
-    phoenix: ['v0.3.4', 'mix deps.get', 'mix ecto.migrate'],
+    phoenix: ['v0.3.5', 'mix deps.get', 'mix ecto.migrate'],
     wordpress: [
         'v1.6.20/escalated.zip',
         'SHA-256 9e0901f413e141209a586799c7aa82c5f8bb46330c28bc62f1c5572d1a351911',
