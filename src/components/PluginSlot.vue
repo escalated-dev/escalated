@@ -1,5 +1,6 @@
 <script setup>
 import { defineAsyncComponent, h } from 'vue';
+import { useRegisteredComponent } from '../composables/useRegisteredComponent';
 
 defineProps({
     slot: {
@@ -39,8 +40,13 @@ const LoadingFallback = {
     },
 };
 
-// Load plugin components dynamically from host app's plugins directory
+const registered = useRegisteredComponent();
+
+// Use the component a plugin registered on the app, or load it from the host
+// app's plugins directory. A built app has only the registered ones.
 const loadPluginComponent = (plugin, component) => {
+    if (registered(plugin, component)) return registered(plugin, component);
+
     return defineAsyncComponent({
         loader: () => import(`../../../../plugins/escalated/${plugin}/resources/js/Components/${component}.vue`),
         loadingComponent: LoadingFallback,

@@ -7,6 +7,7 @@ import StatusBadge from '../../components/StatusBadge.vue';
 import PriorityBadge from '../../components/PriorityBadge.vue';
 import PluginSlot from '../../components/PluginSlot.vue';
 import PluginBadge from '../../components/PluginBadge.vue';
+import { useRegisteredComponent } from '../../composables/useRegisteredComponent';
 import { usePluginExtensions } from '../../composables/usePluginExtensions';
 import { timeAgo, slaClass } from '../../utils/formatting';
 import { hasPluginBadge } from '../../utils/pluginBadge';
@@ -34,8 +35,12 @@ const escDark = inject(
 
 const { dashboardWidgets, getPageComponents } = usePluginExtensions();
 
-// Load a plugin widget component dynamically
+const registered = useRegisteredComponent();
+
+// Use the component a plugin registered on the app, or load it dynamically
 const loadWidgetComponent = (plugin, component) => {
+    if (registered(plugin, component)) return registered(plugin, component);
+
     return defineAsyncComponent(
         () => import(`../../../../../plugins/escalated/${plugin}/resources/js/Components/${component}.vue`),
     );

@@ -4,6 +4,10 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ## [Unreleased]
 
+### Fixed
+
+- Plugin components on a page and plugin widgets on the agent dashboard show in a built app when the plugin registers them (`app.use(plugin)`). They were looked for only in a folder that a build does not include.
+
 ## [0.12.18] - 2027-01-01
 
 ### Added
