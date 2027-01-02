@@ -164,6 +164,7 @@ function chatMessageFromEvent(data) {
         is_internal_note: false,
         is_agent: data.is_agent === true,
         author,
+        author_id: data.author_id,
         created_at: data.created_at ?? new Date().toISOString(),
     };
 }
@@ -178,9 +179,14 @@ function receiveChatMessage(data) {
     const sender = message.author?.id ?? message.author_id;
     const own = sender != null && String(sender) === String(currentUserId.value);
     if (message.is_agent && (own || sender == null)) {
-        const index = list.findIndex(
-            (m) => m.pending && (String(m.id) === String(message.id) || m.body === message.body),
-        );
+        let index = list.findIndex((m) => m.pending && String(m.id) === String(message.id));
+        // By its text only while either side has no reply id yet.
+        if (index === -1) {
+            index = list.findIndex(
+                (m) =>
+                    m.pending && (message.id == null || String(m.id).startsWith('local-')) && m.body === message.body,
+            );
+        }
         if (index !== -1) {
             // Only an event that names this agent shows that the line was delivered (sendChatMessage).
             if (own) list[index].pending = false;

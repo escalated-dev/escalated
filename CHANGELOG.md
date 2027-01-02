@@ -36,6 +36,7 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Ticket composer: a refused reply or note is reported even when the text, mode or ticket changed while it was sending, and a sent one does not come back as a draft.
 - Ticket composer: text in an open input method is kept when the ticket is left.
 - Live chat: the box is cleared as soon as a message is sent. A refused message comes back once the box is free, also after opening another chat or page.
+- Live chat: a message that came back on the channel is matched by its reply id first, so the right one is offered again when sending fails.
 
 ## [0.12.16] - 2026-12-30
 
