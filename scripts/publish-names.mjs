@@ -21,9 +21,9 @@ const npm = (args, options) => execFileSync(process.execPath, [process.env.npm_e
 
 async function published(name, version) {
     const response = await fetch(registry + encodeURIComponent(name), { cache: 'no-store' });
-    if (response.status === 404) return false;
+    if (response.status === 404) return undefined;
     if (!response.ok) throw new Error(`The registry answered ${response.status} for ${name}.`);
-    return version in (await response.json()).versions;
+    return (await response.json()).versions[version];
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'escalated-publish-'));
@@ -38,8 +38,12 @@ try {
     if (!trial && process.env.GITHUB_REF_NAME !== `v${contents.version}`) {
         throw new Error(`The release is ${process.env.GITHUB_REF_NAME}, but the package is ${contents.version}.`);
     }
-    for (const name of names) {
-        if (await published(name, contents.version)) {
+    const existing = await Promise.all(names.map((name) => published(name, contents.version)));
+    if (!trial && existing.some((found) => found && found.gitHead !== contents.gitHead)) {
+        throw new Error(`${contents.version} was already published from another commit. Release a new version.`);
+    }
+    for (const [index, name] of names.entries()) {
+        if (existing[index]) {
             console.log(`${name}@${contents.version} is already published.`);
             continue;
         }
