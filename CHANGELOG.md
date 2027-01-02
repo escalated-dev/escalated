@@ -10,7 +10,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 
 ### Fixed
 
-- Notifications: the list and the unread count are fetched again after something is marked read, so they match the backend when reads, new notifications and page loads overlap.
+- Ticket tags: Enter in the tag filter picks the first match only after something was typed.
+- Ticket tags: Enter on a tag in the list switches that tag instead of opening a ticket.
 
 ## [0.12.16] - 2026-12-30
 

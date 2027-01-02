@@ -79,6 +79,7 @@ watch(
             document.removeEventListener('mousedown', onDocumentPointer, true);
         }
     },
+    { immediate: true },
 );
 
 onBeforeUnmount(() => {
@@ -86,6 +87,7 @@ onBeforeUnmount(() => {
 });
 
 function onKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
     const els = itemsEls();
     const index = els.indexOf(document.activeElement);
     const inFilter = event.target === filterRef.value;
@@ -95,7 +97,7 @@ function onKeydown(event) {
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
         if (index === 0 && filterRef.value) filterRef.value.focus();
-        else els[(index - 1 + els.length) % els.length]?.focus();
+        else els[inFilter ? els.length - 1 : (index - 1 + els.length) % els.length]?.focus();
     } else if (event.key === 'Home' && !inFilter) {
         event.preventDefault();
         els[0]?.focus();

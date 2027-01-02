@@ -43,6 +43,12 @@ function items() {
 }
 
 function onKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.target === input.value && event.key === 'Enter') {
+        event.preventDefault();
+        if (!event.repeat && query.value.trim() && shown.value.length) toggle(shown.value[0]);
+        return;
+    }
     const list = items();
     const index = list.indexOf(document.activeElement);
     if (event.key === 'Escape') {
@@ -54,8 +60,16 @@ function onKeydown(event) {
         list[index < 0 ? 0 : (index + 1) % list.length]?.focus();
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
-        if (index <= 0) input.value?.focus();
+        if (index < 0) list.at(-1)?.focus();
+        else if (index === 0) input.value?.focus();
         else list[index - 1]?.focus();
+    } else if (index >= 0 && (event.key === 'Home' || event.key === 'End')) {
+        event.preventDefault();
+        list.at(event.key === 'Home' ? 0 : -1)?.focus();
+    } else if (index >= 0 && event.key === 'Enter') {
+        // The button toggles its tag; the page's own Enter shortcut must not run.
+        event.stopPropagation();
+        if (event.repeat) event.preventDefault();
     } else if (event.key === 'Tab') {
         close();
     }
