@@ -249,6 +249,32 @@ describe('notification feed', () => {
         expect(feed.unreadCount.value).toBe(0);
     });
 
+    it('skips one refresh that is older than a confirmed read, then takes the next', async () => {
+        add(1, 2, 3);
+        await open();
+        const overtake = async () => {
+            const [refresh] = calls;
+            refresh.run();
+            feed.markRead(feed.items.value.find((item) => !item.read_at));
+            await calls[1].reply();
+            await refresh.reply();
+        };
+        feed.markRead(feed.items.value[0]);
+        await calls[0].reply();
+        await overtake();
+        expect(shownUnread()).toEqual([1]);
+        expect(feed.unreadCount.value).toBe(1);
+
+        // Only once in a row, so that a busy feed is still brought up to date.
+        add(4);
+        await vi.runOnlyPendingTimersAsync();
+        await overtake();
+        expect(ids(feed.items.value)).toContain(4);
+        await settle();
+        expect(shownUnread()).toEqual([4]);
+        expect(feed.unreadCount.value).toBe(1);
+    });
+
     it('ignores a refresh that a newer load has overtaken', async () => {
         add(1);
         await open();

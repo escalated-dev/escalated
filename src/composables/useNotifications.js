@@ -30,6 +30,8 @@ const pending = shallowRef([]);
 let request = 0;
 let fetching = false;
 let missed = false;
+// Whether the last refresh was passed over for that; never two in a row.
+let skipped = false;
 let timer = null;
 // Whether this tab has changed the count, so a page may carry an older one.
 let counted = false;
@@ -83,6 +85,8 @@ async function load(next = 1, { quiet = false } = {}) {
             params: { page: next, unread: unreadOnly.value ? 1 : undefined },
         });
         if (mine !== request) return;
+        skipped = quiet && missed && !skipped;
+        if (skipped) return;
         const answer = Array.isArray(data?.data) ? data.data.filter((row) => row?.id != null) : [];
         const byId = new Map(next === 1 ? [] : rows.value.map((row) => [row.id, row]));
         for (const row of answer) if (!byId.has(row.id)) byId.set(row.id, row);
@@ -109,10 +113,9 @@ function stopTimer() {
 
 function refresh() {
     stopTimer();
-    // The last open read asks again when it is answered.
-    if (pending.value.length) return;
     if (fetching) missed = true;
-    else load(1, { quiet: true });
+    // The last open read asks again when it is answered.
+    else if (!pending.value.length) load(1, { quiet: true });
 }
 
 /** Refresh once nothing has changed for a moment. */
@@ -185,6 +188,7 @@ export function resetNotifications() {
     stopTimer();
     fetching = false;
     missed = false;
+    skipped = false;
     counted = false;
     pending.value = [];
     count.value = 0;
