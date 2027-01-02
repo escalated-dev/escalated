@@ -227,7 +227,7 @@ const canAssign = computed(() => !props.notesOnly && !!props.routes.assign);
 const composerKey = computed(() =>
     [props.channelPrefix, props.currentUserId, props.ticket.reference ?? props.ticket.id].join(':'),
 );
-const draftKey = computed(() => (props.currentUserId != null ? composerKey.value : ''));
+const draftKey = computed(() => ((props.currentUserId ?? '') !== '' ? composerKey.value : ''));
 const canAssignToMe = computed(() => canAssign.value && props.currentUserId != null && !assignedToMe.value);
 // A live chat can go to any agent the ticket can be assigned to but the one
 // running it.

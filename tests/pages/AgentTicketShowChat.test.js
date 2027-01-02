@@ -306,6 +306,18 @@ describe('Agent/TicketShow chat messages', () => {
         wrapper.unmount();
     });
 
+    it.each([null, ''])('keeps no draft for an agent without an id (%j)', (id) => {
+        const user = pageProps.auth.user;
+        pageProps.auth.user = { ...user, id };
+        try {
+            const wrapper = mountPage(vi.fn(allRoutes));
+            expect(wrapper.getComponent(ChatComposer).props('draftKey')).toBe('');
+            wrapper.unmount();
+        } finally {
+            pageProps.auth.user = user;
+        }
+    });
+
     it('keeps a refused line with its ticket when neither ticket has a chat session id', async () => {
         const wrapper = mountPage(vi.fn(allRoutes), { chat_session_id: null });
         const composer = () => wrapper.getComponent(ChatComposer);

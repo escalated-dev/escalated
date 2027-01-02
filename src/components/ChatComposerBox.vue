@@ -359,6 +359,7 @@ async function submit() {
                     @keydown="handleKeydown"
                     @compositionstart="composing = true"
                     @compositionend="composing = false"
+                    @change="composing = false"
                 ></textarea>
                 <MentionDropdown
                     ref="mentionDropdownRef"
