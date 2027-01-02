@@ -124,9 +124,9 @@ test('Laravel previews the native setup once without touching the project', (t) 
         assert.equal(status, 0);
         assert.match(stdout, /Escalated/);
         assert.match(stdout, /Laravel/);
-        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.27\.1/);
+        assert.match(stdout, /composer require escalated-dev\/escalated-laravel:\^1\.9\.29\.1/);
         assert.match(stdout, /php artisan escalated:install/);
-        assert.match(stdout, /0\.12\.16/);
+        assert.match(stdout, /0\.12\.18/);
         assert.doesNotMatch(stdout, /php artisan migrate\b/);
         assert.match(stdout, /Preview/);
     }
@@ -141,7 +141,7 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
     const steps = plan(dir, 'laravel');
     assert.deepEqual(
         steps.filter((s) => s.argv?.[0] === 'composer').map((s) => s.argv),
-        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.27.1']],
+        [['composer', 'require', 'escalated-dev/escalated-laravel:^1.9.29.1']],
     );
     assert.match(cli(dir).stdout, /SAML.*phpseclib 3/);
 });
@@ -149,8 +149,8 @@ test('keeps SAML optional when Laravel requires phpseclib 4', (t) => {
 test('requires Composer packages with a caret range so hosts receive patches', (t) => {
     const symfony = project(t, { 'composer.json': '{"require":{"symfony/framework-bundle":"^7"}}' });
     const required = (dir, key) => plan(dir, key).find((s) => s.argv?.[1] === 'require').argv[2];
-    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.27.1');
-    assert.equal(required(symfony, 'symfony'), 'escalated-dev/escalated-symfony:^0.3.18');
+    assert.equal(required(project(t, laravel), 'laravel'), 'escalated-dev/escalated-laravel:^1.9.29.1');
+    assert.equal(required(symfony, 'symfony'), 'escalated-dev/escalated-symfony:^0.3.19');
 });
 
 test('passes caret version ranges to native commands unchanged', async (t) => {
@@ -166,9 +166,9 @@ test('passes caret version ranges to native commands unchanged', async (t) => {
     const saved = process.env[path];
     process.env[path] = dir + delimiter + saved;
     t.after(() => (process.env[path] = saved));
-    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.27.1'];
+    const argv = ['probe', 'require', 'escalated-dev/escalated-laravel:^1.9.29.1'];
     assert.ok(await apply([{ argv, label: argv.join(' ') }], dir, () => true));
-    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.27.1');
+    assert.equal(readFileSync(join(dir, 'args.txt'), 'utf8').trim(), 'require escalated-dev/escalated-laravel:^1.9.29.1');
 });
 
 test('refuses unsupported, ambiguous or mismatched targets and unknown options', (t) => {
@@ -184,7 +184,7 @@ test('refuses unsupported, ambiguous or mismatched targets and unknown options',
 
 test('does not run the npm-only Laravel setup in a pnpm project', (t) => {
     const { stdout } = cli(project(t, { ...laravel, 'pnpm-lock.yaml': '' }));
-    assert.match(stdout, /pnpm add @escalated-dev\/escalated@0\.12\.16/);
+    assert.match(stdout, /pnpm add @escalated-dev\/escalated@0\.12\.18/);
     assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
 });
 
@@ -205,7 +205,7 @@ test('uses the package manager of the workspace root in a monorepo', (t) => {
     ]) {
         const { stdout, status } = cli(workspace(t, root, laravel));
         assert.equal(status, 0);
-        assert.match(stdout, new RegExp(pm + ' add @escalated-dev/escalated@0\\.12\\.16'), JSON.stringify(root));
+        assert.match(stdout, new RegExp(pm + ' add @escalated-dev/escalated@0\\.12\\.18'), JSON.stringify(root));
         assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/, JSON.stringify(root));
     }
     const nest = workspace(
@@ -283,24 +283,24 @@ test('asks before each action and stops on refusal or failure', async () => {
 
 const guides = {
     nestjs: [
-        'v1.2.22',
-        'Verify commit c6a67ae4b1de641dbb0a5e56cfece057cb190a3a',
+        'v1.2.23',
+        'Verify commit b7be712e7b73dbefbdd10d721ad0e8cb5c0d8acc',
         'npm run build',
         'npm pack',
-        'escalated-nestjs-1.2.22.tgz',
+        'escalated-nestjs-1.2.23.tgz',
         'EscalatedModule.forRoot',
     ],
     adonis: [
-        'v0.7.21',
-        'Verify commit 5976be0293c03fa11438f0ece986535e1bdd67c1',
+        'v0.7.22',
+        'Verify commit 1fd84749d852e48dc82daa154b5730e0aa1ae61d',
         'npm pack',
-        'escalated-adonis-0.7.21.tgz',
+        'escalated-adonis-0.7.22.tgz',
         'node ace configure',
         'node ace migration:run',
     ],
     dotnet: [
-        'v0.2.21',
-        'Verify commit b250df452c6668377c40c4c3fd35ffaa4c1fc9b2',
+        'v0.2.22',
+        'Verify commit 40572c63b8c216a31b5c5f16873accb74e7687d0',
         'dotnet pack',
         'NuGet.Config',
         'only from ./escalated-packages',
@@ -310,33 +310,33 @@ const guides = {
         'dotnet ef database update',
     ],
     spring: [
-        'v0.2.20',
-        'Verify commit 2554e03900d3aded0972acdd4309d3b7167869bd',
+        'v0.2.21',
+        'Verify commit e825a0ce25c1c447b4b07d6b41255230eb278ef0',
         'publishToMavenLocal',
-        'dev.escalated:escalated-spring:0.2.20',
+        'dev.escalated:escalated-spring:0.2.21',
         'JavaMailSender',
         'spring.mail.host',
     ],
-    django: ['escalated-django==0.8.8', 'INSTALLED_APPS', 'manage.py migrate escalated'],
-    go: ['escalated-go@v0.2.20', 'migrations.Migrate'],
+    django: ['escalated-django==0.8.9', 'INSTALLED_APPS', 'manage.py migrate escalated'],
+    go: ['escalated-go@v0.2.22', 'migrations.Migrate'],
     rails: [
         'escalated-locale.gemspec',
-        'v0.7.21',
+        'v0.7.22',
         'bundle install',
         'rails generate escalated:install',
         'rails db:migrate',
     ],
     symfony: [
         'escalated-symfony.git',
-        'escalated-symfony:^0.3.18',
+        'escalated-symfony:^0.3.19',
         'config/routes/escalated.yaml',
         'doctrine:migrations:migrate',
     ],
     phoenix: ['v0.3.4', 'mix deps.get', 'mix ecto.migrate'],
     wordpress: [
-        'v1.6.19/escalated.zip',
-        'SHA-256 3028a18f6dce5e8d81badf62e238c708297999948beff470ff9ca930f8bb4c55',
-        'wp plugin install ./escalated-packages/escalated-wordpress-1.6.19.zip',
+        'v1.6.20/escalated.zip',
+        'SHA-256 9e0901f413e141209a586799c7aa82c5f8bb46330c28bc62f1c5572d1a351911',
+        'wp plugin install ./escalated-packages/escalated-wordpress-1.6.20.zip',
         'wp plugin activate escalated',
     ],
 };
@@ -439,7 +439,7 @@ test('blocks only the JavaScript step when lockfiles conflict', (t) => {
     const { stdout, status } = cli(project(t, { ...laravel, ...stray }));
     assert.equal(status, 0);
     assert.match(stdout, /composer require escalated-dev\/escalated-laravel/);
-    assert.match(stdout, /Check: Resolve conflicting lockfiles.*@escalated-dev\/escalated@0\.12\.16/);
+    assert.match(stdout, /Check: Resolve conflicting lockfiles.*@escalated-dev\/escalated@0\.12\.18/);
     assert.match(stdout, /php artisan escalated:install --config/);
     assert.doesNotMatch(stdout, /(npm|pnpm|yarn|bun) (add|install) /);
     assert.doesNotMatch(stdout, /php artisan escalated:install\r?\n/);
@@ -517,7 +517,7 @@ test('requires source mapping in an existing NuGet.Config before adding the .NET
     }
     const dir = project(t, { ...dotnet, 'NuGet.Config': mapped });
     assert.ok(!dotnetActions(dir).some((s) => s.write || s.check));
-    assert.ok(dotnetActions(dir).some((s) => s.argv?.join(' ') === 'dotnet add package Escalated --version 0.2.21'));
+    assert.ok(dotnetActions(dir).some((s) => s.argv?.join(' ') === 'dotnet add package Escalated --version 0.2.22'));
 });
 
 async function serve(t, body) {

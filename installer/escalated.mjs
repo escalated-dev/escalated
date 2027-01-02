@@ -176,8 +176,8 @@ export function detect(dir) {
 }
 
 const ui = '@escalated-dev/escalated';
-export const minimumUiVersion = '0.12.16';
-const uiVersion = '0.12.16';
+export const minimumUiVersion = '0.12.18';
+const uiVersion = '0.12.18';
 const names = {
     laravel: 'Laravel',
     symfony: 'Symfony',
@@ -290,7 +290,7 @@ function laravelSteps(ctx) {
     const backend = 'escalated-dev/escalated-laravel';
     const steps = [];
     if (!json(dir, 'composer.json').require?.[backend])
-        steps.push(command('composer', 'require', backend + ':^1.9.27.1'));
+        steps.push(command('composer', 'require', backend + ':^1.9.29.1'));
     else if (!existsSync(join(dir, 'vendor', backend))) steps.push(command('composer', 'install'));
 
     if (existsSync(join(dir, 'config', 'escalated.php'))) {
@@ -337,7 +337,7 @@ function symfonySteps(ctx) {
             }
             steps.push(command('composer', 'config', 'repositories.escalated-symfony', 'vcs', repo));
         }
-        steps.push(command('composer', 'require', key + ':^0.3.18'));
+        steps.push(command('composer', 'require', key + ':^0.3.19'));
     }
     return [
         ...steps,
@@ -374,7 +374,7 @@ function railsSteps(ctx) {
     if (!installed)
         steps.push(
             manual(
-                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.21'",
+                "In Gemfile add gem 'escalated', git: 'https://github.com/escalated-dev/escalated-rails.git', tag: 'v0.7.22'",
             ),
         );
     steps.push(command('bundle', 'install'), frontend(ctx));
@@ -393,9 +393,9 @@ function djangoSteps(ctx) {
     const python = process.platform === 'win32' ? 'python' : 'python3';
     return [
         manual(
-            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.8 in project dependencies.',
+            'Use the application virtual environment with Python 3.10+ and Django 5.2+. Record escalated-django==0.8.9 in project dependencies.',
         ),
-        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.8'),
+        command(python, '-m', 'pip', 'install', 'escalated-django==0.8.9'),
         frontend(ctx),
         manual(
             'Add django.contrib.contenttypes, inertia and escalated to INSTALLED_APPS. Include path("support/", include("escalated.urls")) and check the database.',
@@ -406,7 +406,7 @@ function djangoSteps(ctx) {
     ];
 }
 
-const wordpressRelease = ['1.6.19', '3028a18f6dce5e8d81badf62e238c708297999948beff470ff9ca930f8bb4c55'];
+const wordpressRelease = ['1.6.20', '9e0901f413e141209a586799c7aa82c5f8bb46330c28bc62f1c5572d1a351911'];
 
 function wordpressSteps(ctx) {
     const [version, sha256] = wordpressRelease;
@@ -437,10 +437,10 @@ function wordpressSteps(ctx) {
 }
 
 const releases = {
-    nestjs: ['1.2.22', 'c6a67ae4b1de641dbb0a5e56cfece057cb190a3a'],
-    adonis: ['0.7.21', '5976be0293c03fa11438f0ece986535e1bdd67c1'],
-    dotnet: ['0.2.21', 'b250df452c6668377c40c4c3fd35ffaa4c1fc9b2'],
-    spring: ['0.2.20', '2554e03900d3aded0972acdd4309d3b7167869bd'],
+    nestjs: ['1.2.23', 'b7be712e7b73dbefbdd10d721ad0e8cb5c0d8acc'],
+    adonis: ['0.7.22', '1fd84749d852e48dc82daa154b5730e0aa1ae61d'],
+    dotnet: ['0.2.22', '40572c63b8c216a31b5c5f16873accb74e7687d0'],
+    spring: ['0.2.21', 'e825a0ce25c1c447b4b07d6b41255230eb278ef0'],
 };
 
 const packages = 'escalated-packages';
@@ -709,7 +709,7 @@ export function plan(dir, framework) {
     if (framework === 'go')
         return [
             manual('Check Go 1.26.9+ and the host database driver.'),
-            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.20'),
+            command('go', 'get', 'github.com/escalated-dev/escalated-go@v0.2.22'),
             frontend(ctx),
             manual(
                 'Review the target database. Call migrations.Migrate(db, "escalated_") or MigrateSQLite for SQLite, then mount the router with authentication and staff guards.',
