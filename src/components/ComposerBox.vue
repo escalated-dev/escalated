@@ -54,6 +54,8 @@ const props = defineProps({
     notesOnly: { type: Boolean, default: false },
     /** Keys the saved draft; must differ per account, agent and ticket. Without it nothing is kept. */
     draftKey: { type: String, default: '' },
+    /** False when the backend stores no files: none are offered, taken or sent. */
+    attachmentsEnabled: { type: Boolean, default: true },
     mode: { type: String, default: 'reply' },
     typingEndpoint: { type: String, default: '' },
     /** `{ name, email }`: who a public reply goes to. */
@@ -266,7 +268,7 @@ function autosize() {
 
 function addFiles(list) {
     const added = Array.from(list || []).filter((file) => file && typeof file.name === 'string');
-    if (added.length) files.value = [...files.value, ...added];
+    if (added.length && props.attachmentsEnabled) files.value = [...files.value, ...added];
     return added.length > 0;
 }
 
@@ -277,7 +279,7 @@ function isFileDrag(event) {
 function onDragOver(event) {
     if (!isFileDrag(event)) return;
     event.preventDefault();
-    dragging.value = true;
+    dragging.value = props.attachmentsEnabled;
 }
 
 function onDragLeave(event) {
@@ -495,7 +497,9 @@ function submit(thenStatus = null) {
     const action = mode === 'note' ? props.noteAction : props.replyAction;
     if (!action) return;
     if (draftTimer) saveDraft();
-    const payload = { body: body.value, is_internal_note: mode === 'note', attachments: [...files.value] };
+    const payload = { body: body.value, is_internal_note: mode === 'note' };
+    const sentFiles = [...files.value];
+    if (props.attachmentsEnabled) payload.attachments = sentFiles;
     const draft = ticket[mode];
     // Older than the text when that could not be saved.
     const savedText = draft.saved;
@@ -520,7 +524,7 @@ function submit(thenStatus = null) {
             }
             const inBox = stillEditing();
             // Take out exactly what was sent. Later text and files stay.
-            draft.files = draft.files.filter((file) => !payload.attachments.includes(file));
+            draft.files = draft.files.filter((file) => !sentFiles.includes(file));
             if (draft.body === payload.body) draft.body = '';
             if ([payload.body, savedText].includes(stored(mode))) {
                 removeStored(mode);
@@ -852,6 +856,7 @@ const toolButton =
         <!-- Toolbar: shown once the composer is in use -->
         <div v-show="expanded" class="flex items-center gap-0.5 px-2 pb-2" data-testid="esc-composer-toolbar">
             <input
+                v-if="attachmentsEnabled"
                 ref="fileInputRef"
                 type="file"
                 multiple
@@ -861,6 +866,7 @@ const toolButton =
                 @change="onFiles"
             />
             <button
+                v-if="attachmentsEnabled"
                 type="button"
                 :class="toolButton"
                 :aria-label="t('agent_panel.composer.attach')"

@@ -138,6 +138,14 @@ afterEach(() => {
 const press = (key) => document.dispatchEvent(new window.KeyboardEvent('keydown', { key, cancelable: true }));
 
 describe('Agent/TicketShow without the new props', () => {
+    it.each([
+        ['offers files by default', {}, true],
+        ['leaves files out when the backend takes none', { attachmentsEnabled: false }, false],
+    ])('%s', (_, props, offered) => {
+        mountPage(props);
+        expect(wrapper.find('[data-testid="esc-composer"] input[type="file"]').exists()).toBe(offered);
+    });
+
     it('keeps no draft when the host does not say who the agent is', async () => {
         const input = () => wrapper.get('[data-testid="esc-composer-input"]');
         window.localStorage.setItem('escalated-draft:ESC-1042:reply', 'From an earlier version');

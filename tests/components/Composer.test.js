@@ -315,6 +315,31 @@ describe('Composer', () => {
         }
     });
 
+    it('takes no files when the backend stores none', async () => {
+        mountComposer({ attachmentsEnabled: false });
+        expect(wrapper.find('input[type="file"]').exists()).toBe(false);
+        expect(wrapper.find('[aria-label="Attach files"]').exists()).toBe(false);
+        const files = [new window.File(['x'], 'trace.log')];
+        const send = (type, data) => {
+            const event = Object.assign(new window.Event(type, { bubbles: true, cancelable: true }), data);
+            input().element.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        // The browser must not open a dropped file in place of the page.
+        expect(send('dragover', { dataTransfer: { types: ['Files'] } })).toBe(true);
+        await nextTick();
+        expect(wrapper.get('[data-testid="esc-composer"]').attributes('data-dragging')).toBeUndefined();
+        expect(send('drop', { dataTransfer: { types: ['Files'], files } })).toBe(true);
+        expect(send('paste', { clipboardData: { files } })).toBe(true);
+        await input().setValue('Just text');
+        expect(wrapper.find('[data-testid="esc-composer-files"]').exists()).toBe(false);
+        await input().trigger('keydown', { key: 'Enter', ctrlKey: true });
+        expect(post.mock.calls[0][1]).toEqual({ body: 'Just text', is_internal_note: false });
+        post.mock.calls[0][2].onSuccess({});
+        await nextTick();
+        expect(input().element.value).toBe('');
+    });
+
     it('keeps a note in progress a note when replies become allowed', async () => {
         mountComposer({ notesOnly: true });
         await input().setValue('Internal');
