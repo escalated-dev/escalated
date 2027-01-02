@@ -718,7 +718,7 @@ export function plan(dir, framework) {
     if (framework === 'phoenix')
         return [
             manual(
-                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.4"}',
+                'Use Elixir 1.18+ and OTP 26+. Check or add this dependency in mix.exs: {:escalated, git: "https://github.com/escalated-dev/escalated-phoenix.git", tag: "v0.3.5"}',
             ),
             command('mix', 'deps.get'),
             frontend(ctx),
