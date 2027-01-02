@@ -322,7 +322,7 @@ describe('Agent/TicketShow chat messages', () => {
             .getComponent(ChatThread)
             .props('messages')
             .map((m) => m.id);
-        expect(ids.sort()).toEqual([900, 901]);
+        expect(ids).toEqual([900, 901]);
         wrapper.unmount();
     });
 

@@ -180,18 +180,17 @@ function receiveChatMessage(data) {
     const own = sender != null && String(sender) === String(currentUserId.value);
     if (message.is_agent) {
         let index = list.findIndex((m) => m.pending && String(m.id) === String(message.id));
-        let certain = index !== -1;
         // By its text only while either side has no reply id yet, and not for a colleague's line.
-        if (!certain && (own || sender == null)) {
+        // Of two equal lines it may mean either: it is then shown as well, until the
+        // answer to its request takes the other copy away (sendChatMessage).
+        if (index === -1 && (own || sender == null)) {
             const sameText = (m) =>
                 m.pending && (message.id == null || String(m.id).startsWith('local-')) && m.body === message.body;
-            index = list.findIndex(sameText);
-            certain = list.filter(sameText).length === 1;
+            if (message.id == null || list.filter(sameText).length === 1) index = list.findIndex(sameText);
         }
         if (index !== -1) {
-            // Only an event that names this agent, for one line it can mean, shows
-            // that the line was delivered (sendChatMessage).
-            if (own && certain) list[index].pending = false;
+            // Only an event that names this agent shows that the line was delivered (sendChatMessage).
+            if (own) list[index].pending = false;
             list.splice(index, 1, { ...list[index], id: message.id ?? list[index].id, pending: false });
             return;
         }
@@ -286,7 +285,6 @@ async function sendChatMessage(payload) {
         author: { id: page.props.auth?.user?.id, name: page.props.auth?.user?.name },
         created_at: new Date().toISOString(),
     };
-    const ticketId = props.ticket.id;
     // Shown at once; a note stays in this view only (the thread lists no notes).
     chatMessages.value.push(local);
 
@@ -300,14 +298,10 @@ async function sendChatMessage(payload) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json().catch(() => null);
         const shown = chatMessages.value.find((m) => m.id === local.id);
-        if (data?.reply_id != null) {
-            // A line with the same text may have taken this one's place, or been shown in its own.
+        if (shown && data?.reply_id != null) {
             const known = chatMessages.value.some((m) => String(m.id) === String(data.reply_id));
-            if (shown && known) chatMessages.value = chatMessages.value.filter((m) => m !== shown);
-            else if (shown) shown.id = data.reply_id;
-            else if (!known && ticketId === props.ticket.id) {
-                chatMessages.value.push({ ...local, id: data.reply_id, pending: false });
-            }
+            if (known) chatMessages.value = chatMessages.value.filter((m) => m !== shown);
+            else shown.id = data.reply_id;
         }
     } catch (error) {
         // It came back on the channel, so it was sent whatever this request says.
