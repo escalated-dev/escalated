@@ -177,7 +177,7 @@ export function detect(dir) {
 
 const ui = '@escalated-dev/escalated';
 // Every release is published under both names. An app needs only one of them.
-const installedUi = (deps) => [ui, 'escalated'].find((name) => deps[name]);
+const installedUi = (deps) => [ui, 'escalated'].find((name) => Object.hasOwn(deps, name));
 export const minimumUiVersion = '0.12.18';
 const uiVersion = '0.12.18';
 const names = {
@@ -694,7 +694,7 @@ export function plan(dir, framework) {
     const files = filesIn(dir);
     const pkg = files.has('package.json') ? json(dir, 'package.json') : {};
     if (framework === 'wordpress') return wordpressSteps({ dir });
-    const ctx = { dir, files, deps: { ...pkg.dependencies, ...pkg.devDependencies } };
+    const ctx = { dir, files, deps: { ...pkg.optionalDependencies, ...pkg.dependencies, ...pkg.devDependencies } };
     try {
         ctx.pm = manager(dir, files, pkg);
     } catch (error) {
@@ -802,7 +802,8 @@ async function main() {
     const steps = plan(dir, key);
     console.log('\n' + names[key] + '  ·  ' + JSON.stringify(dir));
     if (requirements[key]) console.log('Requires ' + requirements[key] + '.');
-    if (key !== 'wordpress') console.log('Shared UI requires ' + ui + ' ' + minimumUiVersion + ' or later.');
+    if (key !== 'wordpress')
+        console.log('Requires the shared UI (' + ui + ' or escalated) ' + minimumUiVersion + ' or later.');
     console.log('Guide: https://github.com/escalated-dev/escalated-' + key + '#readme\n');
     steps.forEach((step, i) => {
         console.log(i + 1 + '. ' + (step.manual ? 'Check: ' : '') + step.label);

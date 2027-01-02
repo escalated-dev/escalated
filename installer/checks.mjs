@@ -401,7 +401,7 @@ for (const files of [{}, { 'config/escalated.php': '<?php return [];' }]) {
             const dir = project(t, {
                 artisan: '',
                 'composer.json': '{"require":{"laravel/framework":"^12"}}',
-                'package.json': '{"dependencies":{"escalated":"*"}}',
+                'package.json': '{"dependencies":{"escalated":""}}',
                 ...files,
             });
             const { stdout } = cli(dir);
