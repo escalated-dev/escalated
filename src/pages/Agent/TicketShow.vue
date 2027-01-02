@@ -178,18 +178,20 @@ function receiveChatMessage(data) {
     // shown when it was sent rather than appearing twice.
     const sender = message.author?.id ?? message.author_id;
     const own = sender != null && String(sender) === String(currentUserId.value);
-    if (message.is_agent && (own || sender == null)) {
+    if (message.is_agent) {
         let index = list.findIndex((m) => m.pending && String(m.id) === String(message.id));
-        // By its text only while either side has no reply id yet.
-        if (index === -1) {
-            index = list.findIndex(
-                (m) =>
-                    m.pending && (message.id == null || String(m.id).startsWith('local-')) && m.body === message.body,
-            );
+        let certain = index !== -1;
+        // By its text only while either side has no reply id yet, and not for a colleague's line.
+        if (!certain && (own || sender == null)) {
+            const sameText = (m) =>
+                m.pending && (message.id == null || String(m.id).startsWith('local-')) && m.body === message.body;
+            index = list.findIndex(sameText);
+            certain = list.filter(sameText).length === 1;
         }
         if (index !== -1) {
-            // Only an event that names this agent shows that the line was delivered (sendChatMessage).
-            if (own) list[index].pending = false;
+            // Only an event that names this agent, for one line it can mean, shows
+            // that the line was delivered (sendChatMessage).
+            if (own && certain) list[index].pending = false;
             list.splice(index, 1, { ...list[index], id: message.id ?? list[index].id, pending: false });
             return;
         }
@@ -297,7 +299,12 @@ async function sendChatMessage(payload) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json().catch(() => null);
         const shown = chatMessages.value.find((m) => m.id === local.id);
-        if (shown && data?.reply_id != null) shown.id = data.reply_id;
+        if (shown && data?.reply_id != null) {
+            // The channel may have shown this line already, in place of one with the same text.
+            const known = chatMessages.value.some((m) => String(m.id) === String(data.reply_id));
+            if (known) chatMessages.value = chatMessages.value.filter((m) => m !== shown);
+            else shown.id = data.reply_id;
+        }
     } catch (error) {
         // It came back on the channel, so it was sent whatever this request says.
         if (!isNote && !local.pending) return;

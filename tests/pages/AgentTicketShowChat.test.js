@@ -272,6 +272,60 @@ describe('Agent/TicketShow chat messages', () => {
         wrapper.unmount();
     });
 
+    it('offers the refused one of two equal lines when the channel answers before either request', async () => {
+        const wrapper = mountPage(vi.fn(allRoutes));
+        const input = wrapper.getComponent(ChatComposer).get('textarea');
+        const settle = [];
+        const start = Date.now();
+        for (const later of [5000, 10000]) {
+            vi.spyOn(Date, 'now').mockReturnValue(start + later);
+            await input.setValue('Hello?');
+            fetchMock.mockImplementationOnce(() => new Promise((resolve) => settle.push(resolve)));
+            await input.trigger('keydown', { key: 'Enter' });
+        }
+        chatCallbacks.current.onMessage({
+            reply_id: 900,
+            body: 'Hello?',
+            author: 'Ada',
+            author_id: pageProps.auth.user.id,
+            is_agent: true,
+        });
+        settle[1]({ ok: true, json: async () => ({ reply_id: 900 }) });
+        await flushPromises();
+        settle[0]({ ok: false, status: 504 });
+        await flushPromises();
+        const messages = wrapper.getComponent(ChatThread).props('messages');
+        expect(messages).toHaveLength(1);
+        expect(messages[0].id).toBe(900);
+        expect(input.element.value).toBe('Hello?');
+        wrapper.unmount();
+    });
+
+    it('shows a line once when the host does not say who the agent is', async () => {
+        const { user } = pageProps.auth;
+        pageProps.auth.user = null;
+        try {
+            const wrapper = mountPage(vi.fn(allRoutes));
+            const input = wrapper.getComponent(ChatComposer).get('textarea');
+            await input.setValue('On its way');
+            fetchMock.mockImplementationOnce(async () => ({ ok: true, json: async () => ({ reply_id: 901 }) }));
+            await input.trigger('keydown', { key: 'Enter' });
+            await flushPromises();
+            chatCallbacks.current.onMessage({
+                reply_id: 901,
+                body: 'On its way',
+                author: 'Ada',
+                author_id: 7,
+                is_agent: true,
+            });
+            await flushPromises();
+            expect(wrapper.getComponent(ChatThread).props('messages')).toHaveLength(1);
+            wrapper.unmount();
+        } finally {
+            pageProps.auth.user = user;
+        }
+    });
+
     it('keeps no unsent text when the host does not say who the agent is', async () => {
         const { user } = pageProps.auth;
         pageProps.auth.user = null;
