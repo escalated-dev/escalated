@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import ChatComposer from '../../src/components/ChatComposer.vue';
-import { resetChatDrafts } from '../../src/components/ChatComposerBox.vue';
+import { keptDrafts } from '../../src/components/ChatComposerBox.vue';
 
 function mountComposer(props = {}, dark = false) {
     return mount(ChatComposer, {
@@ -18,7 +18,7 @@ function mountComposer(props = {}, dark = false) {
 }
 
 describe('ChatComposer', () => {
-    beforeEach(resetChatDrafts);
+    beforeEach(() => keptDrafts.clear());
 
     it('keeps text when Enter confirms an IME candidate', async () => {
         const wrapper = mountComposer();
@@ -174,7 +174,7 @@ describe('ChatComposer', () => {
     it('keeps the unsent text, mode and refused message of each session', async () => {
         const settle = [];
         const wrapper = mountComposer({
-            sessionId: 1,
+            draftKey: 'chat-1',
             allowNotes: true,
             onSend: (_, waitUntil) => waitUntil(new Promise((_resolve, reject) => settle.push(reject))),
         });
@@ -182,13 +182,13 @@ describe('ChatComposer', () => {
         const note = () => wrapper.get('[aria-label="Internal note"]');
         await note().trigger('click');
         await input().setValue('Note for one');
-        await wrapper.setProps({ sessionId: 2 });
+        await wrapper.setProps({ draftKey: 'chat-2' });
         expect(input().element.value).toBe('');
         expect(note().classes().join(' ')).not.toContain('yellow');
 
         await input().setValue('Line for two');
         await input().trigger('keydown', { key: 'Enter' });
-        await wrapper.setProps({ sessionId: 1 });
+        await wrapper.setProps({ draftKey: 'chat-1' });
         expect(input().element.value).toBe('Note for one');
         expect(note().classes().join(' ')).toContain('yellow');
         settle[0](new Error('refused'));
@@ -196,7 +196,7 @@ describe('ChatComposer', () => {
         expect(input().element.value).toBe('Note for one');
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 
-        await wrapper.setProps({ sessionId: 2 });
+        await wrapper.setProps({ draftKey: 'chat-2' });
         expect(input().element.value).toBe('Line for two');
         expect(wrapper.find('[role="alert"]').exists()).toBe(true);
         wrapper.unmount();
@@ -205,14 +205,14 @@ describe('ChatComposer', () => {
     it('puts a refused message back when the agent has already returned to its chat', async () => {
         let refuse;
         const wrapper = mountComposer({
-            sessionId: 1,
+            draftKey: 'chat-1',
             onSend: (_, waitUntil) => waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
         });
         const input = () => wrapper.get('textarea');
         await input().setValue('There and back');
         await input().trigger('keydown', { key: 'Enter' });
-        await wrapper.setProps({ sessionId: 2 });
-        await wrapper.setProps({ sessionId: 1 });
+        await wrapper.setProps({ draftKey: 'chat-2' });
+        await wrapper.setProps({ draftKey: 'chat-1' });
         refuse(new Error('refused'));
         await flushPromises();
         expect(input().element.value).toBe('There and back');
@@ -264,7 +264,7 @@ describe('ChatComposer', () => {
     it('keeps unsent and refused text when the page is opened again', async () => {
         let refuse;
         const props = {
-            sessionId: 1,
+            draftKey: 'chat-1',
             onSend: (_, waitUntil) => waitUntil(new Promise((_resolve, reject) => (refuse = reject))),
         };
         let wrapper = mountComposer(props);
@@ -286,6 +286,60 @@ describe('ChatComposer', () => {
         wrapper = mountComposer();
         expect(wrapper.get('textarea').element.value).toBe('');
         wrapper.unmount();
+    });
+
+    it.each(['allowNotes', 'allowAttachments'])('keeps a draft aside while %s is off', async (ability) => {
+        const note = ability === 'allowNotes';
+        const draft = { body: 'Kept', files: note ? [] : [new window.File(['x'], 'a.txt')], isNote: note };
+        keptDrafts.set('chat-1', reactive({ ...draft, failed: false, unsent: [], sending: 0 }));
+        const wrapper = mountComposer({ draftKey: 'chat-1', [ability]: false });
+        const input = wrapper.get('textarea');
+        expect(input.element.value).toBe('');
+        expect(wrapper.get('[role="alert"]').text()).toContain('Kept');
+        await input.setValue('Public');
+        await input.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(wrapper.emitted('send').map(([p]) => p)).toEqual([
+            { body: 'Public', is_internal_note: false, attachments: [] },
+        ]);
+        await wrapper.setProps({ [ability]: true });
+        expect(input.element.value).toBe('Kept');
+        await input.trigger('keydown', { key: 'Enter' });
+        expect(wrapper.emitted('send')[1][0]).toMatchObject({ body: 'Kept', is_internal_note: note });
+        expect(wrapper.emitted('send')[1][0].attachments).toHaveLength(note ? 0 : 1);
+        wrapper.unmount();
+    });
+
+    it('does not send an input method note as a reply when notes are turned off meanwhile', async () => {
+        const wrapper = mountComposer({ allowNotes: true });
+        const input = wrapper.get('textarea');
+        await wrapper.get('[aria-label="Internal note"]').trigger('click');
+        await input.trigger('compositionstart');
+        input.element.value = 'Internal';
+        await wrapper.setProps({ allowNotes: false });
+        await input.trigger('compositionend');
+        await input.trigger('keydown', { key: 'Enter' });
+        expect(wrapper.emitted('send')).toBeUndefined();
+        expect(wrapper.get('[role="alert"]').text()).toContain('Internal');
+        wrapper.unmount();
+    });
+
+    it('keeps only chats with something unfinished', async () => {
+        let done;
+        const props = {
+            draftKey: 'chat-1',
+            onSend: (_, waitUntil) => waitUntil(new Promise((resolve) => (done = resolve))),
+        };
+        mountComposer(props).unmount();
+        expect(keptDrafts.size).toBe(0);
+        const wrapper = mountComposer(props);
+        await wrapper.get('textarea').setValue('On its way');
+        await wrapper.get('textarea').trigger('keydown', { key: 'Enter' });
+        wrapper.unmount();
+        expect(keptDrafts.size).toBe(1);
+        done();
+        await flushPromises();
+        expect(keptDrafts.size).toBe(0);
     });
 
     it('offers a refused message while a newer one is still being sent, and drops the alert with it', async () => {

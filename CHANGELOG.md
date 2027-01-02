@@ -18,6 +18,8 @@ All notable changes to `@escalated-dev/escalated` will be documented in this fil
 - Live chat: a refused message also comes back when the agent empties the box.
 - Live chat: a refused message comes back while a newer one is still being sent, and its warning goes away when it is emptied out of the box.
 - Live chat: long refused messages scroll in their own box instead of pushing the input off the screen.
+- Live chat: unsent text is kept apart per account and agent. A note or files wait when the chat does not allow them.
+- Live chat: a message that came back on the channel is not offered again when its request fails afterwards.
 
 ## [0.12.16] - 2026-12-30
 

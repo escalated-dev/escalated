@@ -1,21 +1,9 @@
 <script>
-// What is unsent in each chat, for as long as the page is open.
-const chats = new Map();
+/** What was left unsent, by draft key, for as long as the page is open. */
+export const keptDrafts = new Map();
 
-/** Whose unsent text a composer holds: the draft key, else the session, else the send URL. */
+/** What tells one chat from the next: the draft key, else the session, else the send URL. */
 export const chatKey = ({ draftKey, sessionId, sendEndpoint }) => String(draftKey || (sessionId ?? sendEndpoint));
-
-/** The draft of a chat. Without a key it is not kept, since any chat could pick it up. */
-function draftOf(key) {
-    // `unsent`: refused messages waiting for the box to be free. `failed`: the box holds one.
-    const draft = chats.get(key) ?? reactive({ body: '', files: [], isNote: false, failed: false, unsent: [] });
-    if (key) chats.set(key, draft);
-    return draft;
-}
-
-export function resetChatDrafts() {
-    chats.clear();
-}
 </script>
 
 <script setup>
@@ -29,7 +17,7 @@ import { requestHeaders } from '../utils/http';
 /** The box of one chat; ChatComposer.vue makes a new one for each `chatKey`. */
 const props = defineProps({
     sessionId: { type: [String, Number], default: null },
-    /** Whose unsent text this is. Defaults to the session, or to the send URL without one. */
+    /** Keys the unsent text; must differ per account, agent and chat. Without it nothing is kept. */
     draftKey: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
     allowNotes: { type: Boolean, default: false },
@@ -46,7 +34,31 @@ const escDark = inject(
 );
 const { t } = useI18n();
 
-const { body, files, isNote, failed, unsent } = toRefs(draftOf(chatKey(props)));
+// `unsent`: messages waiting for the box to be free. `failed`: the box holds one.
+const draft =
+    keptDrafts.get(props.draftKey) ??
+    reactive({ body: '', files: [], isNote: false, failed: false, unsent: [], sending: 0 });
+const { body, files, isNote, failed, unsent } = toRefs(draft);
+
+/** Keep the draft after this box is gone, if anything in it is unfinished. */
+function keep() {
+    if (!props.draftKey) return;
+    if (draft.sending || body.value.trim() || files.value.length || unsent.value.length) {
+        keptDrafts.set(props.draftKey, draft);
+    } else keptDrafts.delete(props.draftKey);
+}
+
+const inBox = () => ({ body: body.value, is_internal_note: isNote.value, attachments: [...files.value] });
+const allowed = ({ is_internal_note: note, attachments }) =>
+    (!note || props.allowNotes) && (!attachments.length || props.allowAttachments);
+
+function fill({ body: text, is_internal_note: note, attachments }) {
+    body.value = text;
+    isNote.value = note;
+    files.value = attachments;
+}
+const clear = () => fill({ body: '', is_internal_note: false, attachments: [] });
+
 const submitting = ref(false);
 // Text still in an input method is not in `body` yet.
 const composing = ref(false);
@@ -81,20 +93,25 @@ let typingTimer = null;
 let mounted = true;
 onBeforeUnmount(() => {
     mounted = false;
+    keep();
     window.clearTimeout(typingTimer);
 });
 
-// Put the oldest refused message back once the box is free. A note about to be
-// written must not turn into a public reply.
+// Put the oldest waiting message back once the box is free. One with a note or
+// files this box does not allow waits, and no reply is put into a started note.
 watchEffect(() => {
-    if (composing.value || body.value.trim() || files.value.length) return;
+    if (composing.value) return;
+    const current = inBox();
+    const empty = !current.body.trim() && !current.attachments.length;
+    if (!allowed(current)) {
+        if (!empty) unsent.value = [...unsent.value, current];
+        clear();
+    } else if (!empty) return;
     failed.value = false;
-    const [message, ...rest] = unsent.value;
-    if (!message || (isNote.value && !message.is_internal_note)) return;
-    unsent.value = rest;
-    body.value = message.body;
-    files.value = message.attachments;
-    isNote.value = message.is_internal_note;
+    const next = unsent.value.find((m) => allowed(m) && (m.is_internal_note || !isNote.value));
+    if (!next) return;
+    unsent.value = unsent.value.filter((m) => m !== next);
+    fill(next);
     failed.value = true;
 });
 
@@ -165,17 +182,13 @@ function uploadBody(payload) {
 }
 
 async function submit() {
-    if (!body.value.trim() || submitting.value || props.disabled) return;
+    const payload = inBox();
+    if (!payload.body.trim() || submitting.value || props.disabled || !allowed(payload)) return;
     // A host that sends the messages itself takes the next one at any time.
     submitting.value = !!props.sendEndpoint;
+    draft.sending++;
     window.clearTimeout(typingTimer);
     lastTypingSent = 0;
-
-    const payload = {
-        body: body.value,
-        is_internal_note: isNote.value,
-        attachments: [...files.value],
-    };
 
     // Vue events discard return values. A host that sends the message itself
     // can register its delivery promise synchronously, so a refusal is noticed.
@@ -188,9 +201,7 @@ async function submit() {
 
     // Cleared at once: what is typed while this is sending is the next message.
     closeMentions();
-    body.value = '';
-    files.value = [];
-    isNote.value = false;
+    clear();
     failed.value = false;
     textareaRef.value?.focus();
 
@@ -211,6 +222,8 @@ async function submit() {
         unsent.value = [...unsent.value, payload];
     }
     submitting.value = false;
+    draft.sending--;
+    if (!mounted) keep();
 }
 </script>
 

@@ -178,7 +178,7 @@ function receiveChatMessage(data) {
             (m) => m.pending && (String(m.id) === String(message.id) || m.body === message.body),
         );
         if (index !== -1) {
-            list.splice(index, 1, { ...list[index], id: message.id ?? list[index].id, pending: false });
+            Object.assign(list[index], { id: message.id ?? list[index].id, pending: false });
             return;
         }
     }
@@ -287,6 +287,8 @@ async function sendChatMessage(payload) {
         const shown = chatMessages.value.find((m) => m.id === local.id);
         if (shown && data?.reply_id != null) shown.id = data.reply_id;
     } catch (error) {
+        // It came back on the channel, so it was sent whatever this request says.
+        if (!isNote && !local.pending) return;
         chatMessages.value = chatMessages.value.filter((m) => m.id !== local.id);
         throw error;
     }

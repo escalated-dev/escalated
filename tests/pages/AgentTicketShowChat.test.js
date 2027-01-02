@@ -3,6 +3,7 @@ import { mount, config, flushPromises } from '@vue/test-utils';
 import TicketShow from '../../src/pages/Agent/TicketShow.vue';
 import ChatActionBar from '../../src/components/ChatActionBar.vue';
 import ChatComposer from '../../src/components/ChatComposer.vue';
+import { keptDrafts } from '../../src/components/ChatComposerBox.vue';
 import ChatThread from '../../src/components/ChatThread.vue';
 import { clearToasts, useAgentToasts } from '../../src/composables/useAgentToasts';
 
@@ -99,6 +100,7 @@ beforeEach(() => {
     pageProps.escalated = { prefix: 'support' };
     chatCallbacks.current = null;
     clearToasts();
+    keptDrafts.clear();
     fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ reply_id: 900 }) }));
     vi.stubGlobal('fetch', fetchMock);
 });
@@ -215,6 +217,35 @@ describe('Agent/TicketShow chat messages', () => {
             expect(wrapper.getComponent(ChatComposer).find('[role="alert"]').exists()).toBe(false);
             wrapper.unmount();
         }
+    });
+
+    it('does not offer a line again that came back on the channel before its request failed', async () => {
+        const wrapper = mountPage(vi.fn(allRoutes));
+        const input = wrapper.getComponent(ChatComposer).get('textarea');
+        await input.setValue('Delivered');
+        let refuse;
+        fetchMock.mockImplementationOnce(() => new Promise((resolve) => (refuse = resolve)));
+        await input.trigger('keydown', { key: 'Enter' });
+        chatCallbacks.current.onMessage({ reply_id: 900, body: 'Delivered', is_agent: true });
+        refuse({ ok: false, status: 504 });
+        await flushPromises();
+        expect(input.element.value).toBe('');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        expect(wrapper.getComponent(ChatThread).props('messages')).toMatchObject([{ id: 900, body: 'Delivered' }]);
+        wrapper.unmount();
+    });
+
+    it('keeps unsent text with its own account and agent', async () => {
+        pageProps.escalated = { prefix: 'support', broadcasting: { channel_prefix: 'one' } };
+        let wrapper = mountPage(vi.fn(allRoutes));
+        await wrapper.getComponent(ChatComposer).get('textarea').setValue('For account one');
+        wrapper.unmount();
+        pageProps.escalated = { prefix: 'support', broadcasting: { channel_prefix: 'two' } };
+        wrapper = mountPage(vi.fn(allRoutes));
+        const composer = wrapper.getComponent(ChatComposer);
+        expect(composer.get('textarea').element.value).toBe('');
+        expect(composer.props('draftKey')).toBe(`two:${pageProps.auth.user.id}:ESC-00011`);
+        wrapper.unmount();
     });
 
     it('keeps a refused line with its ticket when neither ticket has a chat session id', async () => {
