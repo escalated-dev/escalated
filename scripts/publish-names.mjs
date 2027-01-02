@@ -33,7 +33,8 @@ try {
     execFileSync('tar', ['-xzf', tarball], { cwd: dir, stdio: 'inherit' });
 
     const manifest = join(dir, 'package', 'package.json');
-    const contents = JSON.parse(readFileSync(manifest, 'utf8'));
+    // npm adds the commit itself only when it publishes from a checkout.
+    const contents = { ...JSON.parse(readFileSync(manifest, 'utf8')), gitHead: process.env.GITHUB_SHA };
     if (!trial && process.env.GITHUB_REF_NAME !== `v${contents.version}`) {
         throw new Error(`The release is ${process.env.GITHUB_REF_NAME}, but the package is ${contents.version}.`);
     }
